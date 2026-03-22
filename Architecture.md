@@ -1,0 +1,181 @@
+# Architecture
+
+## Module Structure
+
+```
+src/
+├── main.rs                     — binary entry point (interactive REPL)
+├── lib.rs                      — public API exports
+├── db.rs                       — public embedded API: Minigraf, OpenOptions, WriteTransaction
+├── repl.rs                     — interactive Datalog REPL console
+├── temporal.rs                 — UTC timestamp parsing (avoids chrono CVE GHSA-wcg3-cvx6-7396)
+├── wal.rs                      — write-ahead log: WalWriter, WalReader, CRC32 entries
+├── graph/
+│   ├── types.rs                — Fact, Value, EntityId, Attribute, VALID_TIME_FOREVER
+│   └── storage.rs              — FactStorage: in-memory EAV store with temporal query methods
+├── query/datalog/
+│   ├── parser.rs               — EDN/Datalog parser
+│   ├── executor.rs             — query executor with temporal filtering, net_asserted_facts
+│   ├── matcher.rs              — pattern matching engine with variable unification
+│   ├── evaluator.rs            — RecursiveEvaluator: semi-naive fixed-point iteration
+│   ├── rules.rs                — RuleRegistry: thread-safe rule management
+│   ├── optimizer.rs            — selectivity-based query plan optimizer (disabled under wasm)
+│   └── types.rs                — EdnValue, Pattern, DatalogQuery, AsOf, ValidAt
+└── storage/
+    ├── mod.rs                  — StorageBackend trait, FileHeader v5, CommittedFactReader trait
+    ├── persistent_facts.rs     — PersistentFactStorage: v5 save/load, CommittedFactLoaderImpl
+    ├── index.rs                — EAVT/AEVT/AVET/VAET key types, FactRef, encode_value
+    ├── btree.rs                — B+tree page serialisation for index persistence
+    ├── cache.rs                — LRU page cache: approximate-LRU, read-lock on hits
+    ├── packed_pages.rs         — packed fact page format (~25 facts/4KB), MAX_FACT_BYTES
+    └── backend/
+        ├── file.rs             — FileBackend: single .graph file, cross-platform
+        ├── memory.rs           — MemoryBackend: in-memory backend for testing
+        └── indexeddb.rs        — future WASM/browser backend (Phase 8)
+```
+
+---
+
+## Data Model
+
+The unit of storage is a **Fact** — an Entity-Attribute-Value triple extended with bi-temporal metadata:
+
+```rust
+struct Fact {
+    entity:    EntityId,   // Uuid
+    attribute: Attribute,  // String, e.g. ":person/name"
+    value:     Value,
+    tx_id:     TxId,       // Uuid — transaction that asserted this fact
+    tx_count:  u64,        // monotonic transaction counter (used for :as-of queries)
+    valid_from: i64,       // Unix ms — when fact became valid in the real world
+    valid_to:   i64,       // Unix ms — i64::MAX = open-ended (valid forever)
+    asserted:  bool,       // true = assert, false = retract
+}
+
+enum Value {
+    String(String),
+    Integer(i64),
+    Float(f64),
+    Boolean(bool),
+    Ref(Uuid),        // reference to another entity
+    Keyword(String),  // e.g. ":status/active"
+    Null,
+}
+```
+
+`VALID_TIME_FOREVER = i64::MAX` is the sentinel for open-ended valid time.
+
+---
+
+## Storage Architecture
+
+### Layered design
+
+```
+┌─────────────────────────────────────┐
+│  Minigraf / WriteTransaction (db.rs)│  ← public API
+├─────────────────────────────────────┤
+│  FactStorage (graph/storage.rs)     │  ← in-memory EAV + index-driven scans
+│  PersistentFactStorage              │  ← persistence layer
+├─────────────────────────────────────┤
+│  PageCache (storage/cache.rs)       │  ← LRU page cache (default 256 pages = 1MB)
+├─────────────────────────────────────┤
+│  StorageBackend trait               │  ← platform-agnostic page I/O
+│  FileBackend / MemoryBackend        │
+└─────────────────────────────────────┘
+       ↕ WAL sidecar (wal.rs)
+```
+
+Pending (uncommitted) facts live in memory. Committed facts are stored in packed pages on disk and resolved on demand via the `CommittedFactReader` trait — no load-all at startup.
+
+### Covering indexes
+
+Four Datomic-style covering indexes are maintained for each committed fact:
+
+| Index | Sort order | Best for |
+|---|---|---|
+| EAVT | entity → attribute → value → tx | entity lookups |
+| AEVT | attribute → entity → value → tx | attribute scans |
+| AVET | attribute → value → entity → tx | value equality lookups |
+| VAET | value → attribute → entity → tx | reverse ref lookups |
+
+Each index entry is a `FactRef { page_id, slot_index }` — a pointer to the fact's location in the packed pages. Values are encoded with sort-order-preserving byte representation so range scans work correctly.
+
+---
+
+## File Format (v5)
+
+The `.graph` file is page-based (4KB pages), endian-safe, cross-platform.
+
+```
+Page 0: FileHeader (72 bytes)
+  bytes  0.. 4   magic "MGRF"
+  bytes  4.. 8   version u32 LE (currently 5)
+  bytes  8..16   page_count u64 LE
+  bytes 16..24   node_count u64 LE  (fact count)
+  bytes 24..32   last_checkpointed_tx_count u64 LE
+  bytes 32..40   eavt_root_page u64 LE
+  bytes 40..48   aevt_root_page u64 LE
+  bytes 48..56   avet_root_page u64 LE
+  bytes 56..64   vaet_root_page u64 LE
+  bytes 64..68   index_checksum u32 LE  (CRC32 of committed fact pages)
+  byte  68       fact_page_format u8    (0x02 = packed)
+  bytes 69..72   _padding [u8; 3]
+
+Pages 1+: Packed fact data pages (page_type = 0x02)
+  12-byte page header:
+    byte  0       page_type (0x02)
+    byte  1       _reserved (0x00)
+    bytes 2..4    record_count u16 LE
+    bytes 4..12   next_page u64 LE  (0 = no overflow)
+  Record directory: record_count × 4 bytes
+    per entry: offset u16 LE | length u16 LE
+  Record data: variable-length postcard-serialised Facts
+    (written end-to-start within the page)
+
+Index pages (after fact pages): page_type = 0x11
+  Serialised EAVT, AEVT, AVET, VAET BTreeMaps (paged blob format)
+```
+
+**Serialisation**: facts use [postcard](https://github.com/jamesmunns/postcard) — lightweight, embedded-focused, endian-safe.
+
+**Migration**: `from_bytes` auto-migrates v1/v2/v3/v4 headers on open. v3 (64-byte header) is accepted and zero-fills the index fields; the v3→v4 migration runs on first save.
+
+---
+
+## WAL (Write-Ahead Log)
+
+The WAL sidecar (`<db>.wal`) is present whenever there are uncommitted writes. It is replayed on open and deleted on checkpoint.
+
+```
+WAL file layout:
+  Header: magic "MWAL", version u32
+  Entries (repeated):
+    checksum u32     — CRC32 of the rest of the entry
+    tx_count u64     — transaction counter
+    num_facts u64    — number of facts in this entry
+    [ len u32 | postcard-bytes ]×num_facts
+```
+
+CRC32-protected entries ensure partial writes (from crashes) are safely discarded. The WAL uses OS-buffered writes (no explicit fsync); configurable sync mode is a planned Phase 6.5 item.
+
+---
+
+## Query Execution Pipeline
+
+1. **Parse** — EDN string → `DatalogQuery`
+2. **Plan** — `optimizer.rs` selects an index hint and reorders join clauses by selectivity
+3. **Execute** — `executor.rs` iterates patterns, resolves `FactRef`s via page cache, applies temporal filter:
+   - Step 1: tx-time filter (`:as-of` counter or timestamp)
+   - Step 2: net-assertion filter — per `(entity, attribute, value)` triple, keep only the latest `tx_count`; discard if that record is a retraction (`asserted = false`)
+   - Step 3: valid-time filter (`:valid-at` or `:any-valid-time`)
+4. **Evaluate rules** — `RecursiveEvaluator` runs semi-naive fixed-point iteration until no new tuples are derived
+
+---
+
+## Thread Safety
+
+- Concurrent reads via `Arc<RwLock<FactStorage>>`
+- Exclusive write via `Mutex<WriteTransaction>`
+- Rule registry is independently `Arc<RwLock<RuleRegistry>>`
+- Page cache uses read-lock on hits, write-lock only on misses — minimises contention for read-heavy workloads

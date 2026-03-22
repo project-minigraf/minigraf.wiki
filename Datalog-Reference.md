@@ -1,0 +1,233 @@
+# Datalog Reference
+
+Minigraf uses a Datalog dialect with EDN (Extensible Data Notation) syntax, inspired by Datomic and XTDB.
+
+## Commands
+
+All interaction goes through `db.execute(string)` or the interactive REPL.
+
+```
+(transact [ facts... ])                    — assert facts
+(transact { options } [ facts... ])        — assert with valid-time options
+(retract [ facts... ])                     — retract facts
+(query [ :find vars :where clauses ])      — query
+(rule [ (head args) body-clauses... ])     — define recursive rule
+```
+
+---
+
+## Facts
+
+A fact is a triple `[entity attribute value]` — optionally extended with valid time.
+
+```datalog
+;; Basic triple
+[:alice :person/name "Alice"]
+[:alice :person/age 30]
+[:alice :friend :bob]           ;; value is an entity ref
+
+;; 5-element form: per-fact valid time override
+[:alice :employment/status :active "2023-01-01" "2024-01-01"]
+;; [entity attribute value valid-from valid-to]
+```
+
+### Value types
+
+| Type | Example |
+|---|---|
+| String | `"Alice"` |
+| Integer | `42`, `-7` |
+| Float | `3.14` |
+| Boolean | `true`, `false` |
+| Entity ref | `:bob` (keyword that resolves to an entity) |
+| Keyword | `:status/active` |
+| Null | `nil` |
+
+Entities are UUIDs internally; you can use keywords as shorthand in the REPL (they are resolved to stable UUIDs per session).
+
+---
+
+## Transact
+
+```datalog
+;; Assert multiple facts atomically
+(transact [[:alice :person/name "Alice"]
+           [:alice :person/age 30]
+           [:alice :friend :bob]])
+
+;; With transaction-level valid time (applies to all facts in the batch)
+(transact {:valid-from "2023-01-01" :valid-to "2024-06-30"}
+          [[:alice :employment/status :active]])
+
+;; Per-fact valid time override (5-element vector)
+(transact [[:alice :employment/status :active "2023-01-01" "2024-01-01"]
+           [:alice :employment/status :contractor "2024-01-01" "2025-01-01"]])
+```
+
+Valid-time values are ISO 8601 strings (`"2024-01-15"` or `"2024-01-15T10:00:00Z"`). Omitting `:valid-to` leaves it open-ended (valid forever).
+
+---
+
+## Retract
+
+```datalog
+;; Retract a specific fact triple
+(retract [[:alice :friend :bob]])
+
+;; Retract multiple facts
+(retract [[:alice :person/age 30]
+          [:alice :employment/status :active]])
+```
+
+Retraction records a new fact with `asserted = false`. The original fact remains in history and is visible via time-travel queries.
+
+---
+
+## Query
+
+```datalog
+;; Basic find
+(query [:find ?name
+        :where [?e :person/name ?name]])
+
+;; Multi-clause join
+(query [:find ?friend-name
+        :where [:alice :friend ?friend]
+               [?friend :person/name ?friend-name]])
+
+;; Bind a specific entity
+(query [:find ?age
+        :where [:alice :person/age ?age]])
+```
+
+### Variables
+
+Variables start with `?`. They are unified across clauses — the same variable in two clauses constrains them to the same value.
+
+### Where clauses
+
+Each clause is `[entity attribute value]`. Any position can be a variable, a literal, or a keyword entity ref.
+
+```datalog
+[?e :person/name ?name]      ;; bind entity and name
+[:alice :friend ?friend]     ;; bind friend of alice
+[?e :person/age 30]          ;; find all entities aged 30
+```
+
+---
+
+## Bi-temporal Queries
+
+Every fact has two time dimensions:
+
+- **Transaction time** (`tx_count`) — when the fact was recorded in the database. Auto-managed, immutable, monotonic.
+- **Valid time** (`valid_from` / `valid_to`) — when the fact was true in the real world. Set by the caller; can be backdated or pre-dated.
+
+### `:as-of` — time travel by transaction time
+
+```datalog
+;; Query as of transaction counter 50
+(query [:find ?status
+        :as-of 50
+        :where [:alice :employment/status ?status]])
+
+;; Query as of an ISO 8601 timestamp (matches the tx_count recorded at that wall-clock time)
+(query [:find ?status
+        :as-of "2024-01-15T10:00:00Z"
+        :where [:alice :employment/status ?status]])
+```
+
+### `:valid-at` — time travel by valid time
+
+```datalog
+;; Query facts that were valid on a specific date
+(query [:find ?name
+        :valid-at "2023-06-01"
+        :where [:alice :person/name ?name]])
+```
+
+### Combined bi-temporal query
+
+```datalog
+;; Both axes at once: what did we record (tx time) about what was true (valid time)
+(query [:find ?status
+        :as-of "2024-01-15T10:00:00Z"
+        :valid-at "2023-06-01"
+        :where [:alice :employment/status ?status]])
+```
+
+### `:any-valid-time` — ignore valid-time filter
+
+```datalog
+;; Return facts regardless of valid time (see all versions)
+(query [:find ?name :valid-at :any-valid-time :where [?e :person/name ?name]])
+```
+
+---
+
+## Recursive Rules
+
+Rules define named relations that can be used in queries. They support recursion, enabling graph traversal.
+
+```datalog
+;; Define a rule
+(rule [(reachable ?from ?to)
+       [?from :connected ?to]])
+
+;; Base + recursive case
+(rule [(reachable ?from ?to)
+       [?from :connected ?intermediate]
+       (reachable ?intermediate ?to)])
+
+;; Use the rule in a query
+(query [:find ?dest
+        :where (reachable :node-a ?dest)])
+```
+
+Rules use semi-naive fixed-point evaluation. Cycles in the graph are handled correctly — the evaluator converges on the fixed point without infinite loops.
+
+### Family tree example
+
+```datalog
+(rule [(ancestor ?a ?d) [?a :parent ?d]])
+(rule [(ancestor ?a ?d) [?a :parent ?m] (ancestor ?m ?d)])
+
+(query [:find ?ancestor
+        :where (ancestor :charlie ?ancestor)])
+```
+
+---
+
+## Explicit Transactions (Rust API)
+
+```rust
+let mut tx = db.begin_write()?;
+tx.execute(r#"(transact [[:alice :person/age 31]])"#)?;
+tx.execute(r#"(retract [[:alice :person/age 30]])"#)?;
+tx.commit()?;   // or tx.rollback()
+```
+
+All operations within a `WriteTransaction` are atomic. On rollback or drop without commit, all changes are discarded.
+
+---
+
+## REPL Commands
+
+Run `cargo run` to start the interactive REPL.
+
+```
+minigraf> (transact [[:alice :person/name "Alice"]])
+minigraf> (query [:find ?name :where [?e :person/name ?name]])
+minigraf> (rule [(friend-of-friend ?a ?c) [?a :friend ?b] [?b :friend ?c]])
+```
+
+Multi-line input is supported — press Enter on an incomplete expression to continue on the next line. Lines starting with `;` are comments. `Ctrl-D` exits.
+
+---
+
+## Constraints and Limits
+
+- **Max fact size (file-backed)**: 4 080 serialised bytes per fact. Facts that exceed this are rejected at insertion with a clear error. In-memory databases have no limit.
+- **Entities**: UUIDs internally; keywords in the REPL resolve to stable per-session UUIDs.
+- **Timestamps**: UTC only (`"2024-01-15T10:00:00Z"` or date-only `"2024-01-15"`).
+- **No arithmetic or comparison predicates yet** — planned for Phase 7 (aggregation, negation, disjunction).

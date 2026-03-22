@@ -1,0 +1,169 @@
+# Use Cases
+
+Minigraf is designed for three primary deployment targets: AI agents, mobile apps, and WASM/browser. All three benefit from the same core properties — single-file, embedded, zero-configuration, bi-temporal.
+
+---
+
+## AI Agents
+
+Minigraf is a natural fit for agents that need **verifiable reasoning** — the ability to reconstruct exactly what the agent knew at the moment it made a decision, even after its beliefs have been updated or corrected.
+
+Because every fact carries both a *transaction time* (when it was recorded) and a *valid time* (when it was true in the world), an agent's entire decision-making lineage is preserved and queryable:
+
+```datalog
+;; Agent records a belief
+(transact [[:agent :belief/sky-color "blue"]])
+
+;; Belief is later corrected
+(retract [[:agent :belief/sky-color "blue"]])
+(transact [[:agent :belief/sky-color "red"]])
+
+;; Reconstruct what the agent believed at tx 1 — before the correction
+(query [:find ?color :as-of 1 :where [:agent :belief/sky-color ?color]])
+;; => "blue"
+```
+
+### Use cases
+
+- **Agent memory with provenance** — Store what an agent believes, retract and correct without losing history, replay past states to audit decisions
+- **Verifiable reasoning** — Post-hoc root cause analysis: rewind to the exact knowledge state at the moment of a mistake
+- **Task planning graphs** — Model a DAG of sub-tasks as a graph; update dependencies over time; query historical task states with `:as-of`
+- **Code dependency agents** — Embed call graphs or module dependency graphs; traverse with recursive Datalog rules
+- **Multi-agent coordination** — Each agent carries its own `.graph` file as private embedded memory — no shared server, no network calls, no contention
+
+### Why embedded is a feature, not a limitation
+
+An agent's memory is private to that agent instance. Embedding Minigraf directly in the agent's process means no network latency, no external service to manage, offline-capable operation, and a portable `.graph` file that travels with the agent. The single-file model also makes agent memory trivially snapshotable, versioned, or rolled back.
+
+### Scope: per-agent-instance memory, not a shared fleet brain
+
+Minigraf is designed for *one agent instance, one `.graph` file*. This is a deliberate constraint.
+
+In a distributed fleet where multiple agent nodes need to share a single memory store, Minigraf is the wrong tool — use a distributed database for that layer. But for the common case of an agent handling a session, a task, or a user interaction on a single machine, the single-file model is an advantage.
+
+**Practical patterns for distributed deployments:**
+
+- **Sticky sessions**: Route a given user or task ID consistently to the same node. The agent's local `.graph` stays coherent for the lifetime of that session.
+- **Worker-local reasoning (L1 cache pattern)**: Use Minigraf for high-speed private reasoning during a task. At task completion, flush audited results to a central store. Minigraf handles the "internal monologue"; the central store handles global state.
+- **Swarm / multi-agent**: Each agent carries its own `.graph` brain. Agents coordinate by passing small serialised sub-graphs to each other rather than sharing a database.
+
+### A note on bitemporality and clock drift
+
+Minigraf's transaction time is based on `tx_count` — a monotonic counter *per database instance*, not wall-clock time. Clock drift between machines does not affect the correctness of the bitemporal ordering within a single `.graph` file. The concern only arises if you attempt to merge two independently-operated instances, which Minigraf does not support.
+
+### Pairing with vector stores (GraphRAG pattern)
+
+Minigraf has no vector search — and doesn't need it. In a complete agentic memory stack, the two layers are complementary:
+
+| Layer | Tool | Job |
+|---|---|---|
+| Fuzzy retrieval | Vector store (Chroma, Pinecone, etc.) | "Find things similar to this prompt" |
+| Relational backbone | Minigraf | "Follow this relationship, audit this fact, rewind to this moment" |
+
+The vector store holds embeddings alongside an entity UUID; that UUID is the entry point into Minigraf where the bitemporal history and relationships live. Vectors find the starting node; Minigraf navigates and audits from there.
+
+```
+Vector store:  embedding → entity_uuid
+                                │
+                                ▼
+Minigraf:      entity_uuid ── :approved-by ──▶ approver
+                    │
+                    └── :approved-at "2025-01-14T14:00:00Z"
+                    └── tx history (who recorded this, when)
+```
+
+---
+
+## Mobile Apps
+
+Minigraf is a natural fit for mobile applications that need to store and query relational or graph-structured data locally, without a network call.
+
+### Why embedded is the right model for mobile
+
+Mobile apps operate in environments where connectivity is intermittent and latency is unacceptable. Embedding Minigraf directly in the app process means queries are local, the `.graph` file travels with the app's data directory, and there is no server to provision or authenticate against. It is the same reason SQLite dominates mobile relational storage.
+
+### Why bitemporality matters especially on mobile
+
+Mobile data is inherently eventually consistent. A user records a fact offline, syncs later, and then discovers the fact was wrong — they need to correct it retroactively. A uni-temporal database forces you to delete and re-insert, losing the original record. Minigraf's bi-temporal model lets you retract the incorrect fact and assert the corrected one while preserving the full history:
+
+```datalog
+;; User logs a health measurement offline
+(transact {:valid-from "2025-06-01"}
+          [[:user :health/weight-kg 82.5]])
+
+;; Later corrects a mis-entered value — old record preserved in history
+(retract [[:user :health/weight-kg 82.5]])
+(transact {:valid-from "2025-06-01"}
+          [[:user :health/weight-kg 80.5]])
+
+;; What did the app record before the correction?
+(query [:find ?weight :as-of 1 :where [:user :health/weight-kg ?weight]])
+;; => 82.5
+
+;; What was actually true on 2025-06-01?
+(query [:find ?weight
+        :valid-at "2025-06-01"
+        :where [:user :health/weight-kg ?weight]])
+;; => 80.5
+```
+
+### Use cases
+
+- **Health and fitness tracking** — Weight, nutrition, exercise logs with retroactive corrections
+- **Personal knowledge management** — Notes, tags, and links stored as a graph; offline-first
+- **Game state** — RPG character graphs, quest dependency DAGs, world state with rollback; bitemporality gives cheap save states
+- **Local AI context** — On-device LLMs need structured facts to reason over; Minigraf as the relational backbone
+- **Offline-first productivity apps** — Task managers, CRMs, project trackers where the device is the source of truth
+
+### Integration (Phase 8)
+
+Rust compiles to native machine code for each mobile architecture. Phase 8 will ship a `minigraf-ffi` crate using [UniFFI](https://github.com/mozilla/uniffi-rs) to auto-generate Kotlin and Swift wrappers. Release artifacts: a `.xcframework` for iOS and a `.aar` for Android. Mobile developers will not need to touch Rust.
+
+### A note on sync
+
+Minigraf does not provide built-in sync — this is intentional. The recommended pattern: use Minigraf for high-speed local reasoning; at sync points, export the facts you want to share and merge them into a central store using your application's conflict resolution logic. The bitemporal timestamps make conflict detection straightforward: compare `tx_count` values to determine which device recorded a fact first.
+
+---
+
+## WASM / Browser
+
+Minigraf's single-file, zero-configuration design maps cleanly onto the browser environment. The planned Phase 8 WASM backend persists data in IndexedDB using page-granular records (one IndexedDB entry per 4KB page), giving browser applications a persistent, queryable graph database with no server required.
+
+### Why a graph database in the browser
+
+Most browser-side storage APIs (localStorage, IndexedDB raw) are key-value stores. They work for simple caching but are awkward for relational or graph-structured data — you end up maintaining foreign keys and join logic in JavaScript. Minigraf brings structured graph queries to the client, reducing the need for round-trips to a backend API.
+
+### Why bitemporality matters for local-first web apps
+
+Browser apps built on a local-first architecture face the same eventual-consistency problem as mobile: users make changes offline, and those changes may need to be corrected or reconciled later. The bitemporal model gives a principled way to record corrections without destroying history.
+
+### Use cases
+
+- **Offline PWAs** — A Progressive Web App that keeps its relational state in a `.graph` file in IndexedDB survives page reloads, browser restarts, and network outages
+- **Privacy-sensitive applications** — Medical records, financial data, personal journals; process sensitive data entirely client-side, never leaves the browser
+- **In-browser analytics and exploration** — Load a dataset into Minigraf in the browser and run Datalog queries; think Datasette for graph-structured data, no backend required
+- **Developer tooling** — Dependency graphs, call graphs, module relationship maps queried client-side:
+
+```datalog
+;; Find all transitive dependencies of a module
+(rule [(depends-on ?a ?b) [?a :module/depends-directly ?b]])
+(rule [(depends-on ?a ?b) [?a :module/depends-directly ?m] (depends-on ?m ?b)])
+
+(query [:find ?dep :where (depends-on :my-module ?dep)])
+```
+
+- **Collaborative local-first tools** — Each browser tab or user session carries its own `.graph` file as the local replica; application layer handles sync
+
+### Integration (Phase 8)
+
+Two distinct WASM targets:
+
+- **Browser (`wasm32-unknown-unknown`)**: Compiled and packaged with `wasm-pack`, which generates a `.wasm` binary, JavaScript glue code, and TypeScript `.d.ts` definitions. Public API annotated with `#[wasm_bindgen]`. Storage uses IndexedDB with page-granular records — only dirty pages are written on checkpoint. Published to npm as `@minigraf/core`.
+
+- **Server-side WASM (`wasm32-wasip1` / WASI)**: Standard `cargo build` to a WASI target; runs inside Wasmtime, Wasmer, or Cloudflare Workers. `FileBackend` works as-is via the WASI filesystem API. More secure than Docker for agent sandboxing.
+
+The `wasm` feature flag already gates `optimizer.rs` to keep the browser binary lean.
+
+### Portability: export and import as a `.graph` file
+
+Although the browser backend stores data as page-granular IndexedDB records internally, the `.graph` binary format is preserved for portability. A database created on desktop can be loaded in the browser, and vice versa. Export (download) reconstructs the file by reading pages in order; import (upload) writes each page to IndexedDB.
