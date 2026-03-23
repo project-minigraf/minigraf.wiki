@@ -22,10 +22,11 @@ src/
 │   ├── optimizer.rs            — selectivity-based query plan optimizer (disabled under wasm)
 │   └── types.rs                — EdnValue, Pattern, DatalogQuery, AsOf, ValidAt
 └── storage/
-    ├── mod.rs                  — StorageBackend trait, FileHeader v5, CommittedFactReader trait
-    ├── persistent_facts.rs     — PersistentFactStorage: v5 save/load, CommittedFactLoaderImpl
+    ├── mod.rs                  — StorageBackend trait, FileHeader v6, CommittedFactReader / CommittedIndexReader traits
+    ├── persistent_facts.rs     — PersistentFactStorage: v6 save/load, CommittedFactLoaderImpl
     ├── index.rs                — EAVT/AEVT/AVET/VAET key types, FactRef, encode_value
-    ├── btree.rs                — B+tree page serialisation for index persistence
+    ├── btree.rs                — legacy paged-blob B+tree (v5 migration only)
+    ├── btree_v6.rs             — on-disk B+tree: build_btree, OnDiskIndexReader, MutexStorageBackend
     ├── cache.rs                — LRU page cache: approximate-LRU, read-lock on hits
     ├── packed_pages.rs         — packed fact page format (~25 facts/4KB), MAX_FACT_BYTES
     └── backend/
@@ -86,7 +87,7 @@ enum Value {
        ↕ WAL sidecar (wal.rs)
 ```
 
-Pending (uncommitted) facts live in memory. Committed facts are stored in packed pages on disk and resolved on demand via the `CommittedFactReader` trait — no load-all at startup.
+Pending (uncommitted) facts live in memory. Committed facts are stored in packed pages on disk and resolved on demand via the `CommittedFactReader` trait — no load-all at startup. Index lookups go through `OnDiskIndexReader` (Phase 6.5), which traverses B+tree pages via the LRU cache; index memory usage is O(cache_pages), not O(facts).
 
 ### Covering indexes
 
@@ -103,24 +104,25 @@ Each index entry is a `FactRef { page_id, slot_index }` — a pointer to the fac
 
 ---
 
-## File Format (v5)
+## File Format (v6)
 
 The `.graph` file is page-based (4KB pages), endian-safe, cross-platform.
 
 ```
-Page 0: FileHeader (72 bytes)
+Page 0: FileHeader (80 bytes)
   bytes  0.. 4   magic "MGRF"
-  bytes  4.. 8   version u32 LE (currently 5)
+  bytes  4.. 8   version u32 LE (currently 6)
   bytes  8..16   page_count u64 LE
   bytes 16..24   node_count u64 LE  (fact count)
   bytes 24..32   last_checkpointed_tx_count u64 LE
-  bytes 32..40   eavt_root_page u64 LE
+  bytes 32..40   eavt_root_page u64 LE  (B+tree root for each covering index)
   bytes 40..48   aevt_root_page u64 LE
   bytes 48..56   avet_root_page u64 LE
   bytes 56..64   vaet_root_page u64 LE
   bytes 64..68   index_checksum u32 LE  (CRC32 of committed fact pages)
   byte  68       fact_page_format u8    (0x02 = packed)
   bytes 69..72   _padding [u8; 3]
+  bytes 72..80   fact_page_count u64 LE  (new in v6)
 
 Pages 1+: Packed fact data pages (page_type = 0x02)
   12-byte page header:
@@ -133,13 +135,15 @@ Pages 1+: Packed fact data pages (page_type = 0x02)
   Record data: variable-length postcard-serialised Facts
     (written end-to-start within the page)
 
-Index pages (after fact pages): page_type = 0x11
-  Serialised EAVT, AEVT, AVET, VAET BTreeMaps (paged blob format)
+Index pages (after fact pages): proper on-disk B+tree nodes (btree_v6.rs)
+  Internal node page: sorted keys + child page IDs
+  Leaf node page: sorted (key, FactRef) pairs + next_leaf pointer
+  Each B+tree node is exactly one 4KB page
 ```
 
 **Serialisation**: facts use [postcard](https://github.com/jamesmunns/postcard) — lightweight, embedded-focused, endian-safe.
 
-**Migration**: `from_bytes` auto-migrates v1/v2/v3/v4 headers on open. v3 (64-byte header) is accepted and zero-fills the index fields; the v3→v4 migration runs on first save.
+**Migration**: `from_bytes` auto-migrates v1/v2/v3/v4/v5 headers on open. v5 databases migrate to v6 on first checkpoint (old paged-blob indexes are rebuilt as proper B+tree pages).
 
 ---
 
