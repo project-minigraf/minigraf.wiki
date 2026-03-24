@@ -99,6 +99,18 @@ Use Minigraf when you need to ask *"what did my data look like at a point in the
 
 ---
 
+## DuckDB
+
+- ✅ **Minigraf**: Bi-temporal model, Datalog with recursive rules, graph-native EAV, single `.graph` file, Rust
+- ✅ **DuckDB**: Extremely fast analytical SQL (OLAP-optimised columnar storage), excellent ecosystem (Python/R/Node.js/Rust bindings), WASM build, production-ready (v1.0 released 2024)
+- ❌ **DuckDB**: No graph model, no bi-temporal support, SQL only, C++ (not Rust)
+
+DuckDB is an embedded, single-file OLAP database designed for analytical workloads — column scans, aggregations, window functions, and data-frame processing at high speed. Minigraf's strength is the opposite end of the spectrum: low-latency traversal and time-travel over connected, version-controlled entity graphs.
+
+**Complementary, not competing.** A realistic combination: store agent beliefs or domain entities in Minigraf (temporal knowledge graph), periodically snapshot query results into DuckDB for aggregation and reporting. Each tool does what it does best.
+
+---
+
 ## Summary
 
 **Minigraf's unique position**: single-file + embedded + bi-temporal + Datalog + Rust. No other database offers this exact combination. The closest in spirit is XTDB (bi-temporal Datalog) and SQLite (single-file embedded), and Minigraf is explicitly designed to occupy the intersection.
