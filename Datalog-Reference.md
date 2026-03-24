@@ -165,6 +165,81 @@ Every fact has two time dimensions:
 
 ---
 
+## Negation
+
+### `not` — stratified negation
+
+Exclude outer bindings where all body variables are pre-bound and the pattern matches.
+
+```datalog
+;; Exclude entities that have a :banned attribute
+(query [:find ?e
+        :where [?e :person/name ?name]
+               (not [?e :banned true])])
+
+;; Multi-clause not: exclude if BOTH patterns match
+(query [:find ?e
+        :where [?e :person/name ?name]
+               (not [?e :role :admin]
+                    [?e :active true])])
+
+;; not in a rule body
+(rule [(eligible ?x)
+       [?x :applied true]
+       (not (rejected ?x))])
+```
+
+All variables in a `not` body must be bound by outer clauses (safety / range-restriction). Nested `not` is rejected at parse time.
+
+### `not-join` — existentially-quantified negation
+
+Exclude outer bindings when there *exists* some assignment to inner-only variables that satisfies the body. Only the explicitly listed `join_vars` are shared from the outer binding; all other body variables are fresh/unbound.
+
+```datalog
+;; Exclude ?e if there exists any ?tag such that (?e :has-tag ?tag) and (?tag :is-bad true)
+(query [:find ?e
+        :where [?e :person/name ?name]
+               (not-join [?e]
+                         [?e :has-tag ?tag]
+                         [?tag :is-bad true])])
+
+;; Multiple join variables
+(query [:find ?e
+        :where [?e :name ?n]
+               [?e :role ?r]
+               (not-join [?e ?r]
+                         [?e :has-role ?r]
+                         [?r :is-admin true])])
+
+;; not-join in a rule body
+(rule [(eligible ?x)
+       [?x :applied true]
+       (not-join [?x]
+                 [?x :dep ?d]
+                 [?d :status :rejected])])
+```
+
+**Contrast with `not`**: `not` requires all body variables to be pre-bound by outer clauses. `not-join` allows inner variables (`?tag`, `?d` above) that are fresh — not mentioned in `join_vars` — to be existentially quantified.
+
+**Safety constraint**: every variable in `join_vars` must be bound by an outer clause — enforced at parse time. Nesting `not-join` inside `not` or another `not-join` is rejected.
+
+### Stratification
+
+Negation uses stratified evaluation (Datalog^¬). The rule dependency graph is analysed at registration time:
+
+- Rules with `not` / `not-join` bodies referencing a predicate `p` create a *negative dependency* on `p`.
+- If a negative cycle is detected (e.g. rule A negates rule B and rule B negates rule A), `register_rule` returns an error and the rule is not added.
+- Non-recursive negation is always safe.
+
+```datalog
+;; This is REJECTED — negative cycle: p not→ q, q not→ p
+(rule [(p ?x) (not (q ?x))])
+(rule [(q ?x) (not (p ?x))])
+;; Error: unstratifiable: predicate 'p' is involved in a negative cycle through 'q'
+```
+
+---
+
 ## Recursive Rules
 
 Rules define named relations that can be used in queries. They support recursion, enabling graph traversal.
@@ -230,4 +305,7 @@ Multi-line input is supported — press Enter on an incomplete expression to con
 - **Max fact size (file-backed)**: 4 080 serialised bytes per fact. Facts that exceed this are rejected at insertion with a clear error. In-memory databases have no limit.
 - **Entities**: UUIDs internally; keywords in the REPL resolve to stable per-session UUIDs.
 - **Timestamps**: UTC only (`"2024-01-15T10:00:00Z"` or date-only `"2024-01-15"`).
-- **No arithmetic or comparison predicates yet** — planned for Phase 7 (aggregation, negation, disjunction).
+- **Stratified negation** (`not` / `not-join`) supported — Phase 7.1 complete.
+- **No arithmetic or comparison predicates yet** — planned for Phase 7.2 (aggregation).
+- **No aggregation yet** (`count`, `sum`, `min`, `max`) — Phase 7.2.
+- **No disjunction yet** (`or` / `or-join`) — Phase 7.3.

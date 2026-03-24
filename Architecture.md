@@ -14,13 +14,14 @@ src/
 │   ├── types.rs                — Fact, Value, EntityId, Attribute, VALID_TIME_FOREVER
 │   └── storage.rs              — FactStorage: in-memory EAV store with temporal query methods
 ├── query/datalog/
-│   ├── parser.rs               — EDN/Datalog parser
-│   ├── executor.rs             — query executor with temporal filtering, net_asserted_facts
+│   ├── parser.rs               — EDN/Datalog parser (incl. not / not-join with safety checks)
+│   ├── executor.rs             — query executor with temporal filtering, not/not-join post-filters
 │   ├── matcher.rs              — pattern matching engine with variable unification
-│   ├── evaluator.rs            — RecursiveEvaluator: semi-naive fixed-point iteration
-│   ├── rules.rs                — RuleRegistry: thread-safe rule management
+│   ├── evaluator.rs            — RecursiveEvaluator + StratifiedEvaluator + evaluate_not_join
+│   ├── stratification.rs       — DependencyGraph, stratify(): negative edges + cycle detection
+│   ├── rules.rs                — RuleRegistry: thread-safe rule management; stratify() on register
 │   ├── optimizer.rs            — selectivity-based query plan optimizer (disabled under wasm)
-│   └── types.rs                — EdnValue, Pattern, DatalogQuery, AsOf, ValidAt
+│   └── types.rs                — EdnValue, Pattern, DatalogQuery, AsOf, ValidAt, WhereClause
 └── storage/
     ├── mod.rs                  — StorageBackend trait, FileHeader v6, CommittedFactReader / CommittedIndexReader traits
     ├── persistent_facts.rs     — PersistentFactStorage: v6 save/load, CommittedFactLoaderImpl
@@ -167,13 +168,20 @@ CRC32-protected entries ensure partial writes (from crashes) are safely discarde
 
 ## Query Execution Pipeline
 
-1. **Parse** — EDN string → `DatalogQuery`
+1. **Parse** — EDN string → `DatalogQuery`; `not` / `not-join` clauses safety-checked at this stage
 2. **Plan** — `optimizer.rs` selects an index hint and reorders join clauses by selectivity
 3. **Execute** — `executor.rs` iterates patterns, resolves `FactRef`s via page cache, applies temporal filter:
    - Step 1: tx-time filter (`:as-of` counter or timestamp)
    - Step 2: net-assertion filter — per `(entity, attribute, value)` triple, keep only the latest `tx_count`; discard if that record is a retraction (`asserted = false`)
    - Step 3: valid-time filter (`:valid-at` or `:any-valid-time`)
-4. **Evaluate rules** — `RecursiveEvaluator` runs semi-naive fixed-point iteration until no new tuples are derived
+   - Step 4: not / not-join post-filter — applied per candidate binding after pattern matching
+4. **Evaluate rules** — `StratifiedEvaluator` stratifies rules; for each stratum:
+   - Positive rules evaluated via `RecursiveEvaluator` (semi-naive fixed-point iteration)
+   - Mixed rules (containing `not` / `not-join`) run positive patterns first, then apply negation filters per binding
+
+### Rule Registration
+
+`register_rule` calls `stratify()` after adding each rule. If the new rule creates a negative cycle in the dependency graph, `stratify()` returns `Err` and the rule is not registered. Non-recursive negation is always safe.
 
 ---
 
