@@ -305,7 +305,7 @@ Multi-line input is supported — press Enter on an incomplete expression to con
 - **Max fact size (file-backed)**: 4 080 serialised bytes per fact. Facts that exceed this are rejected at insertion with a clear error. In-memory databases have no limit.
 - **Entities**: UUIDs internally; keywords in the REPL resolve to stable per-session UUIDs.
 - **Timestamps**: UTC only (`"2024-01-15T10:00:00Z"` or date-only `"2024-01-15"`).
-- **Stratified negation** (`not` / `not-join`) supported — Phase 7.1 complete.
-- **No arithmetic or comparison predicates yet** — planned for Phase 7.2 (aggregation).
-- **No aggregation yet** (`count`, `sum`, `min`, `max`) — Phase 7.2.
-- **No disjunction yet** (`or` / `or-join`) — Phase 7.3.
+- **Stratified negation** (`not` / `not-join`) supported.
+- **No arithmetic or comparison predicates yet** — see [ROADMAP.md](../ROADMAP.md) for planned support.
+- **No aggregation yet** (`count`, `sum`, `min`, `max`) — see [ROADMAP.md](../ROADMAP.md).
+- **No disjunction yet** (`or` / `or-join`) — see [ROADMAP.md](../ROADMAP.md).
