@@ -240,6 +240,68 @@ Negation uses stratified evaluation (Datalog^¬). The rule dependency graph is a
 
 ---
 
+## Aggregation
+
+Scalar aggregates appear in the `:find` clause as `(func ?var)`. All aggregates skip `null` values silently (SQL semantics).
+
+**Supported functions**: `count`, `count-distinct`, `sum`, `sum-distinct`, `min`, `max`
+
+```datalog
+;; count — total number of non-null bindings
+(query [:find (count ?e)
+        :where [?e :person/name _]])
+
+;; count-distinct — distinct non-null values
+(query [:find (count-distinct ?tag)
+        :where [?e :note/tag ?tag]])
+
+;; sum / sum-distinct
+(query [:find ?dept (sum ?salary)
+        :where [?e :dept ?dept]
+               [?e :salary ?salary]])
+
+;; min / max — works on Integer, Float, and String
+(query [:find (min ?ts)
+        :where [?e :event/timestamp ?ts]])
+```
+
+### Grouping
+
+When the `:find` clause mixes plain variables and aggregates, the plain variables are grouping keys — one output row per unique combination.
+
+```datalog
+;; One row per department: ("eng" 3), ("hr" 1), …
+(query [:find ?dept (count ?e)
+        :where [?e :dept ?dept]])
+```
+
+### `:with` clause
+
+`:with` adds extra variables to the grouping key without including them in the output. This prevents two rows with the same `:find` values but different identities from collapsing into one group before aggregation.
+
+```datalog
+;; Without :with — two employees with same dept+salary form one group
+;; With :with ?e  — each employee gets its own group (finer-grained)
+(query [:find ?dept (sum ?salary)
+        :with ?e
+        :where [?e :dept ?dept]
+               [?e :salary ?salary]])
+```
+
+### Empty-result semantics
+
+| Aggregate | No bindings, no grouping vars | No bindings, with grouping vars |
+|-----------|-------------------------------|---------------------------------|
+| `count` / `count-distinct` | `[[0]]` | empty set |
+| `sum` / `min` / `max` | empty set | empty set |
+
+### Type rules
+
+- `sum` / `sum-distinct`: Integer inputs → Integer result; any Float input → Float result (widening). Non-numeric, non-null values → runtime error.
+- `min` / `max`: Comparable types (Integer, Float, String). Mixing Integer and Float → runtime error. Non-comparable types (Boolean, Ref, Keyword) → runtime error.
+
+---
+
 ## Recursive Rules
 
 Rules define named relations that can be used in queries. They support recursion, enabling graph traversal.
@@ -306,6 +368,6 @@ Multi-line input is supported — press Enter on an incomplete expression to con
 - **Entities**: UUIDs internally; keywords in the REPL resolve to stable per-session UUIDs.
 - **Timestamps**: UTC only (`"2024-01-15T10:00:00Z"` or date-only `"2024-01-15"`).
 - **Stratified negation** (`not` / `not-join`) supported.
+- **Scalar aggregation** (`count`, `count-distinct`, `sum`, `sum-distinct`, `min`, `max`, `:with`) supported.
 - **No arithmetic or comparison predicates yet** — see [ROADMAP.md](../ROADMAP.md) for planned support.
-- **No aggregation yet** (`count`, `sum`, `min`, `max`) — see [ROADMAP.md](../ROADMAP.md).
 - **No disjunction yet** (`or` / `or-join`) — see [ROADMAP.md](../ROADMAP.md).
