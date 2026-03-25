@@ -14,14 +14,14 @@ src/
 │   ├── types.rs                — Fact, Value, EntityId, Attribute, VALID_TIME_FOREVER
 │   └── storage.rs              — FactStorage: in-memory EAV store with temporal query methods
 ├── query/datalog/
-│   ├── parser.rs               — EDN/Datalog parser (incl. not / not-join with safety checks)
-│   ├── executor.rs             — query executor with temporal filtering, not/not-join post-filters
+│   ├── parser.rs               — EDN/Datalog parser (incl. not / not-join / expr clauses with safety checks)
+│   ├── executor.rs             — query executor with temporal filtering, not/not-join post-filters, eval_expr/is_truthy
 │   ├── matcher.rs              — pattern matching engine with variable unification
-│   ├── evaluator.rs            — RecursiveEvaluator + StratifiedEvaluator + evaluate_not_join
+│   ├── evaluator.rs            — RecursiveEvaluator + StratifiedEvaluator + evaluate_not_join + apply_expr_clauses_in_evaluator
 │   ├── stratification.rs       — DependencyGraph, stratify(): negative edges + cycle detection
 │   ├── rules.rs                — RuleRegistry: thread-safe rule management; stratify() on register
-│   ├── optimizer.rs            — selectivity-based query plan optimizer (disabled under wasm)
-│   └── types.rs                — EdnValue, Pattern, DatalogQuery, AsOf, ValidAt, WhereClause
+│   ├── optimizer.rs            — selectivity-based query plan optimizer (disabled under wasm); Expr clauses passed through unchanged
+│   └── types.rs                — EdnValue, Pattern, DatalogQuery, AsOf, ValidAt, WhereClause, BinOp, UnaryOp, Expr
 └── storage/
     ├── mod.rs                  — StorageBackend trait, FileHeader v6, CommittedFactReader / CommittedIndexReader traits
     ├── persistent_facts.rs     — PersistentFactStorage: v6 save/load, CommittedFactLoaderImpl
@@ -168,16 +168,17 @@ CRC32-protected entries ensure partial writes (from crashes) are safely discarde
 
 ## Query Execution Pipeline
 
-1. **Parse** — EDN string → `DatalogQuery`; `not` / `not-join` clauses safety-checked at this stage
-2. **Plan** — `optimizer.rs` selects an index hint and reorders join clauses by selectivity
+1. **Parse** — EDN string → `DatalogQuery`; `not` / `not-join` / `Expr` clauses safety-checked at this stage; regex patterns in `matches?` validated at parse time
+2. **Plan** — `optimizer.rs` selects an index hint and reorders join clauses by selectivity; `Expr` clauses are passed through unchanged (not reordered — ordering guaranteed by safety check)
 3. **Execute** — `executor.rs` iterates patterns, resolves `FactRef`s via page cache, applies temporal filter:
    - Step 1: tx-time filter (`:as-of` counter or timestamp)
    - Step 2: net-assertion filter — per `(entity, attribute, value)` triple, keep only the latest `tx_count`; discard if that record is a retraction (`asserted = false`)
    - Step 3: valid-time filter (`:valid-at` or `:any-valid-time`)
    - Step 4: not / not-join post-filter — applied per candidate binding after pattern matching
+   - Step 5: `Expr` clause evaluation (`apply_expr_clauses`) — filter predicates drop non-truthy rows; arithmetic bindings extend the binding with the result value; type mismatches and div/0 silently drop the row
 4. **Evaluate rules** — `StratifiedEvaluator` stratifies rules; for each stratum:
    - Positive rules evaluated via `RecursiveEvaluator` (semi-naive fixed-point iteration)
-   - Mixed rules (containing `not` / `not-join`) run positive patterns first, then apply negation filters per binding
+   - Mixed rules (containing `not` / `not-join` / `Expr`) run positive patterns first, then apply negation filters and expr clauses per binding
 
 ### Rule Registration
 

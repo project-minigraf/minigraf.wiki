@@ -302,6 +302,89 @@ When the `:find` clause mixes plain variables and aggregates, the plain variable
 
 ---
 
+## Arithmetic & Predicate Expressions
+
+Expression clauses appear in `:where` as a vector whose first element is a list `(op ...)`.
+
+### Filter predicates
+
+A filter clause keeps the current binding if the expression evaluates to a truthy value. No new variable is introduced.
+
+```datalog
+;; Comparison filters
+[(< ?age 30)]
+[(>= ?salary ?min-salary)]
+[(= ?status :active)]
+[(!= ?role :admin)]
+
+;; Type predicate filters
+[(string? ?name)]
+[(integer? ?count)]
+[(float? ?ratio)]
+[(boolean? ?flag)]
+[(nil? ?maybe)]
+
+;; String predicate filters
+[(starts-with? ?tag "work")]
+[(ends-with? ?file ".rs")]
+[(contains? ?bio "engineer")]
+[(matches? ?email "^[^@]+@[^@]+$")]   ;; regex validated at parse time
+```
+
+### Arithmetic bindings
+
+An arithmetic binding evaluates the expression and binds the result to an output variable.
+
+```datalog
+;; Basic arithmetic
+[(+ ?price ?tax) ?total]
+[(* ?price ?qty) ?subtotal]
+[(- ?gross ?cost) ?profit]
+[(/ ?total ?count) ?average]
+
+;; Nested expressions
+[(+ (* ?a 2) ?b) ?result]
+
+;; Type predicate as binding (binds true or false)
+[(integer? ?v) ?is-int]
+[(string? ?v) ?is-str]
+```
+
+Combine with aggregation:
+
+```datalog
+(query [:find (sum ?total)
+        :where [?e :order/price ?price]
+               [?e :order/qty ?qty]
+               [(* ?price ?qty) ?total]])
+```
+
+### Operators
+
+**Comparison** (return `Boolean`): `<` `>` `<=` `>=` `=` `!=`
+
+**Arithmetic** (return `Integer` or `Float`): `+` `-` `*` `/`
+
+**String predicates** (return `Boolean`): `starts-with?` `ends-with?` `contains?` `matches?`
+
+**Type predicates** (return `Boolean`): `string?` `integer?` `float?` `boolean?` `nil?`
+
+### Semantics
+
+- `<` `>` `<=` `>=` require both operands to be numeric (`Integer` or `Float`); type mismatch → row silently dropped
+- `=` / `!=` use structural equality; type mismatch returns `false` / `true` (not an error)
+- `Integer + Float` → `Float` (widening promotion); integer `/` integer → integer (truncation)
+- Division by zero → row silently dropped; NaN result → row silently dropped
+- `is_truthy`: `Boolean(true)`, non-zero `Integer`, non-zero `Float` → true; everything else → false
+- `matches?` pattern is validated at parse time; an invalid regex is a parse error
+- Expressions inside `not` / `not-join` bodies are evaluated correctly
+
+### Safety check
+
+All `?var` references in an expression clause must be bound by earlier `:where` clauses. An unbound variable is a parse-time error.
+
+---
+
 ## Recursive Rules
 
 Rules define named relations that can be used in queries. They support recursion, enabling graph traversal.
@@ -369,5 +452,5 @@ Multi-line input is supported — press Enter on an incomplete expression to con
 - **Timestamps**: UTC only (`"2024-01-15T10:00:00Z"` or date-only `"2024-01-15"`).
 - **Stratified negation** (`not` / `not-join`) supported.
 - **Scalar aggregation** (`count`, `count-distinct`, `sum`, `sum-distinct`, `min`, `max`, `:with`) supported.
-- **No arithmetic or comparison predicates yet** — see [ROADMAP.md](../ROADMAP.md) for planned support.
+- **Arithmetic & predicate expressions** (`[(< ?v 100)]`, `[(+ ?a ?b) ?c]`, string/type predicates) supported.
 - **No disjunction yet** (`or` / `or-join`) — see [ROADMAP.md](../ROADMAP.md).
