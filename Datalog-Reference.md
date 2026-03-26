@@ -240,6 +240,42 @@ Negation uses stratified evaluation (Datalog^¬). The rule dependency graph is a
 
 ---
 
+## Disjunction
+
+### `or` — match any branch
+
+```datalog
+;; Succeeds if any branch matches.
+(or clause1 clause2 ...)
+
+;; Use (and ...) to group multiple clauses into one branch:
+(or (and clause1 clause2 ...) clause3 ...)
+```
+
+All branches must introduce the same set of new variables.
+
+### `or-join` — existentially-quantified disjunction
+
+```datalog
+;; join_vars are shared with the outer query.
+;; Variables inside branches but not in join_vars are private (existential).
+(or-join [?v1 ?v2] branch1 branch2 ...)
+(or-join [?v1] (and [?v1 :a ?priv1]) (and [?v1 :b ?priv2]))
+```
+
+All `join_vars` must be bound by preceding clauses. Branch-private variables do not appear in query results.
+
+### Branch contents
+
+Each branch (or a single clause) may contain any `WhereClause`: `Pattern`, `RuleInvocation`, `not`, `not-join`, `Expr`, and nested `or`/`or-join`.
+
+### Safety
+
+- `or`: all branches must introduce the same set of new variable names. Mismatched sets → parse error.
+- `or-join`: all `join_vars` must be bound by a preceding clause → parse error if not.
+
+---
+
 ## Aggregation
 
 Scalar aggregates appear in the `:find` clause as `(func ?var)`. All aggregates skip `null` values silently (SQL semantics).
@@ -453,4 +489,4 @@ Multi-line input is supported — press Enter on an incomplete expression to con
 - **Stratified negation** (`not` / `not-join`) supported.
 - **Scalar aggregation** (`count`, `count-distinct`, `sum`, `sum-distinct`, `min`, `max`, `:with`) supported.
 - **Arithmetic & predicate expressions** (`[(< ?v 100)]`, `[(+ ?a ?b) ?c]`, string/type predicates) supported.
-- **No disjunction yet** (`or` / `or-join`) — see [ROADMAP.md](../ROADMAP.md).
+- **Disjunction** (`or` / `or-join`) supported — see [Disjunction](#disjunction) above.
