@@ -14,14 +14,15 @@ src/
 │   ├── types.rs                — Fact, Value, EntityId, Attribute, VALID_TIME_FOREVER
 │   └── storage.rs              — FactStorage: in-memory EAV store with temporal query methods
 ├── query/datalog/
-│   ├── parser.rs               — EDN/Datalog parser (incl. not / not-join / expr clauses with safety checks)
-│   ├── executor.rs             — query executor with temporal filtering, not/not-join post-filters, eval_expr/is_truthy
+│   ├── parser.rs               — EDN/Datalog parser (incl. not / not-join / expr / window clauses with safety checks)
+│   ├── executor.rs             — query executor with temporal filtering, not/not-join post-filters, eval_expr/is_truthy, apply_post_processing (aggregation + window)
+│   ├── functions.rs            — FunctionRegistry: string-keyed aggregate/window function registry; AggregateDesc, AggState, WindowOps; all built-in aggregates registered here
 │   ├── matcher.rs              — pattern matching engine with variable unification
 │   ├── evaluator.rs            — RecursiveEvaluator + StratifiedEvaluator + evaluate_not_join + apply_expr_clauses_in_evaluator
 │   ├── stratification.rs       — DependencyGraph, stratify(): negative edges + cycle detection
 │   ├── rules.rs                — RuleRegistry: thread-safe rule management; stratify() on register
 │   ├── optimizer.rs            — selectivity-based query plan optimizer (disabled under wasm); Expr clauses passed through unchanged
-│   └── types.rs                — EdnValue, Pattern, DatalogQuery, AsOf, ValidAt, WhereClause, BinOp, UnaryOp, Expr
+│   └── types.rs                — EdnValue, Pattern, DatalogQuery, AsOf, ValidAt, WhereClause, BinOp, UnaryOp, Expr, WindowFunc, Order, WindowSpec, FindSpec::Window
 └── storage/
     ├── mod.rs                  — StorageBackend trait, FileHeader v6, CommittedFactReader / CommittedIndexReader traits
     ├── persistent_facts.rs     — PersistentFactStorage: v6 save/load, CommittedFactLoaderImpl
@@ -176,6 +177,7 @@ CRC32-protected entries ensure partial writes (from crashes) are safely discarde
    - Step 3: valid-time filter (`:valid-at` or `:any-valid-time`)
    - Step 4: not / not-join post-filter — applied per candidate binding after pattern matching
    - Step 5: `Expr` clause evaluation (`apply_expr_clauses`) — filter predicates drop non-truthy rows; arithmetic bindings extend the binding with the result value; type mismatches and div/0 silently drop the row
+   - Step 6: `apply_post_processing` — aggregates collapse rows (grouping by plain-variable `:find` specs via `FunctionRegistry`); window functions annotate per-row (sort within partition by `:order-by` key, walk accumulating window state, emit one output row per input row)
 4. **Evaluate rules** — `StratifiedEvaluator` stratifies rules; for each stratum:
    - Positive rules evaluated via `RecursiveEvaluator` (semi-naive fixed-point iteration)
    - Mixed rules (containing `not` / `not-join` / `Expr`) run positive patterns first, then apply negation filters and expr clauses per binding
@@ -191,4 +193,5 @@ CRC32-protected entries ensure partial writes (from crashes) are safely discarde
 - Concurrent reads via `Arc<RwLock<FactStorage>>`
 - Exclusive write via `Mutex<WriteTransaction>`
 - Rule registry is independently `Arc<RwLock<RuleRegistry>>`
+- Function registry (`FunctionRegistry`) is `Arc<RwLock<FunctionRegistry>>` — shared between all query executions; built-in aggregates registered at startup; Phase 7.7b will expose this for UDF registration
 - Page cache uses read-lock on hits, write-lock only on misses — minimises contention for read-heavy workloads

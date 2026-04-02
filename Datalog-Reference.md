@@ -338,6 +338,76 @@ When the `:find` clause mixes plain variables and aggregates, the plain variable
 
 ---
 
+## Window Functions
+
+Window functions appear in the `:find` clause as `(func ?v :over (...))`. They annotate each result row with a computed value — unlike aggregates, they do **not** collapse rows.
+
+### Syntax
+
+```datalog
+(func ?v :over (:partition-by ?p :order-by ?o))
+(func ?v :over (:partition-by ?p :order-by ?o :desc))
+(func ?v :over (:order-by ?o))          ;; no partition — whole result is one partition
+(rank :over (:order-by ?o))             ;; no input variable for rank / row-number
+(row-number :over (:order-by ?o))
+```
+
+`:partition-by` is optional. `:order-by` is required. `:desc` reverses the sort order (default is ascending).
+
+### Supported window functions
+
+| Function | Input variable | Semantics |
+|---|---|---|
+| `sum ?v :over (…)` | required | Cumulative sum from partition start to current row |
+| `count ?v :over (…)` | required | Cumulative count from partition start to current row |
+| `min ?v :over (…)` | required | Running minimum over rows seen so far in partition |
+| `max ?v :over (…)` | required | Running maximum over rows seen so far in partition |
+| `avg ?v :over (…)` | required | Running average over rows seen so far in partition |
+| `rank :over (…)` | none | Rank within partition (ties share rank, next rank skips) |
+| `row-number :over (…)` | none | Sequential 1-based row number within partition |
+
+`lag` and `lead` are not supported in this version.
+
+Frame semantics: all window functions use **unbounded-preceding** (accumulate from the first row in the partition up to and including the current row). Sliding frames (`:rows N preceding`) are deferred to a future release.
+
+### Examples
+
+```datalog
+;; Cumulative salary sum ordered by hire date, partitioned by department
+(query [:find ?e ?dept (sum ?salary :over (:partition-by ?dept :order-by ?hire))
+        :where [?e :employee/dept ?dept]
+               [?e :employee/salary ?salary]
+               [?e :employee/hire-date ?hire]])
+
+;; Rank employees within each department by salary (highest first)
+(query [:find ?e ?dept (rank :over (:partition-by ?dept :order-by ?salary :desc))
+        :where [?e :employee/dept ?dept]
+               [?e :employee/salary ?salary]])
+
+;; Row number over all events ordered by tx-count (bi-temporal use case)
+(query [:find ?e (row-number :over (:order-by ?tx))
+        :any-valid-time
+        :where [?e :event/type :login]
+               [?e :db/tx-count ?tx]])
+
+;; Mix aggregate and window in same query (aggregate collapses first, window annotates after)
+(query [:find ?dept (count ?e) (rank :over (:order-by ?dept))
+        :where [?e :employee/dept ?dept]])
+```
+
+### Mixed aggregate + window queries
+
+When a `:find` clause contains both plain aggregates (e.g. `(count ?e)`) and window functions (e.g. `(rank :over (...))`), aggregation runs first — collapsing rows into one per group — and then window functions annotate the collapsed rows.
+
+### Type rules
+
+- `sum` / `avg`: Integer inputs → Integer/Float result; any Float input → Float result. Non-numeric, non-null → runtime error.
+- `min` / `max`: Comparable types (Integer, Float, String). Mixing Integer and Float → runtime error.
+- `rank` / `row-number`: always return `Integer`.
+- `count`: always returns `Integer`, counts non-null rows only.
+
+---
+
 ## Arithmetic & Predicate Expressions
 
 Expression clauses appear in `:where` as a vector whose first element is a list `(op ...)`.
