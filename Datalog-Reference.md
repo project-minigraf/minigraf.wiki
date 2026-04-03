@@ -408,6 +408,79 @@ When a `:find` clause contains both plain aggregates (e.g. `(count ?e)`) and win
 
 ---
 
+## User-Defined Functions
+
+Minigraf supports two categories of UDFs registered via the Rust API: **custom aggregate functions** and **custom predicate functions**. Both integrate with the standard query syntax.
+
+### Custom Aggregate Functions
+
+Register with `Minigraf::register_aggregate(name, init, step, finalise)`:
+
+```rust
+// Geometric mean: init = (product=1.0, count=0), step multiplies, finalise takes nth root
+db.register_aggregate(
+    "geomean",
+    || Box::new((1.0f64, 0u64)),                         // init
+    |state, val| {                                        // step
+        let s = state.downcast_mut::<(f64, u64)>().unwrap();
+        if let Value::Float(f) = val { s.0 *= f; s.1 += 1; }
+        else if let Value::Integer(i) = val { s.0 *= *i as f64; s.1 += 1; }
+    },
+    |state| {                                             // finalise
+        let s = state.downcast_ref::<(f64, u64)>().unwrap();
+        if s.1 == 0 { Value::Null } else { Value::Float(s.0.powf(1.0 / s.1 as f64)) }
+    },
+)?;
+```
+
+Use in a `:find` clause exactly like any built-in aggregate:
+
+```datalog
+;; Grouping aggregate
+(query [:find (geomean ?score)
+        :where [?e :item/score ?score]])
+
+;; With grouping variable
+(query [:find ?dept (geomean ?score)
+        :where [?e :employee/dept ?dept]
+               [?e :employee/score ?score]])
+```
+
+Custom aggregates also work in `:over` window clauses:
+
+```datalog
+(query [:find ?e (geomean ?score :over (:partition-by ?dept :order-by ?score))
+        :where [?e :employee/dept ?dept]
+               [?e :employee/score ?score]])
+```
+
+### Custom Predicate Functions
+
+Register with `Minigraf::register_predicate(name, f)`. The name must end with `?` by convention (not enforced):
+
+```rust
+db.register_predicate(
+    "email?",
+    |v| matches!(v, Value::String(s) if s.contains('@')),
+)?;
+```
+
+Use in a `:where` clause as a single-argument filter:
+
+```datalog
+(query [:find ?e
+        :where [?e :person/email ?addr]
+               [(email? ?addr)]])
+```
+
+### Runtime Resolution
+
+Unknown function names in `:find` aggregates, `:over` window clauses, and `[(name? ?var)]` filter expressions are **not rejected at parse time** — the parser emits `WindowFunc::Udf(name)`, `UnaryOp::Udf(name)`, etc. and defers validation to execution. If the name is not registered when the query runs, the executor returns an `Err` with a clear message.
+
+This means queries referencing UDFs can be parsed and stored before the UDF is registered, and will succeed once registration occurs.
+
+---
+
 ## Arithmetic & Predicate Expressions
 
 Expression clauses appear in `:where` as a vector whose first element is a list `(op ...)`.
@@ -560,3 +633,5 @@ Multi-line input is supported — press Enter on an incomplete expression to con
 - **Scalar aggregation** (`count`, `count-distinct`, `sum`, `sum-distinct`, `min`, `max`, `:with`) supported.
 - **Arithmetic & predicate expressions** (`[(< ?v 100)]`, `[(+ ?a ?b) ?c]`, string/type predicates) supported.
 - **Disjunction** (`or` / `or-join`) supported — see [Disjunction](#disjunction) above.
+- **User-defined aggregate functions** (`register_aggregate`) usable in `:find` grouping and `:over` window clauses — see [User-Defined Functions](#user-defined-functions) above.
+- **User-defined predicate functions** (`register_predicate`) usable in `[(name? ?var)]` `:where` clauses — see [User-Defined Functions](#user-defined-functions) above.

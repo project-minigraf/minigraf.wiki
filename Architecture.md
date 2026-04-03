@@ -6,7 +6,7 @@
 src/
 ├── main.rs                     — binary entry point (interactive REPL)
 ├── lib.rs                      — public API exports
-├── db.rs                       — public embedded API: Minigraf, OpenOptions, WriteTransaction
+├── db.rs                       — public embedded API: Minigraf, OpenOptions, WriteTransaction; register_aggregate(name, init, step, finalise) and register_predicate(name, f) for UDF registration
 ├── repl.rs                     — interactive Datalog REPL console
 ├── temporal.rs                 — UTC timestamp parsing (avoids chrono CVE GHSA-wcg3-cvx6-7396)
 ├── wal.rs                      — write-ahead log: WalWriter, WalReader, CRC32 entries
@@ -16,13 +16,13 @@ src/
 ├── query/datalog/
 │   ├── parser.rs               — EDN/Datalog parser (incl. not / not-join / expr / window clauses with safety checks)
 │   ├── executor.rs             — query executor with temporal filtering, not/not-join post-filters, eval_expr/is_truthy, apply_post_processing (aggregation + window)
-│   ├── functions.rs            — FunctionRegistry: string-keyed aggregate/window function registry; AggregateDesc, AggState, WindowOps; all built-in aggregates registered here
+│   ├── functions.rs            — FunctionRegistry: string-keyed aggregate/window/predicate registry; AggregateDesc, AggState, WindowOps; AggImpl discriminator (Builtin(WindowOps) vs Udf(UdfOps)); UdfOps (type-erased init/step/finalise closures via Box<dyn Any + Send>); PredicateDesc (Arc<dyn Fn(&Value) -> bool + Send + Sync>); register_aggregate / register_predicate / register_builtin_aggregate; all built-in aggregates registered at startup
 │   ├── matcher.rs              — pattern matching engine with variable unification
 │   ├── evaluator.rs            — RecursiveEvaluator + StratifiedEvaluator + evaluate_not_join + apply_expr_clauses_in_evaluator
 │   ├── stratification.rs       — DependencyGraph, stratify(): negative edges + cycle detection
 │   ├── rules.rs                — RuleRegistry: thread-safe rule management; stratify() on register
 │   ├── optimizer.rs            — selectivity-based query plan optimizer (disabled under wasm); Expr clauses passed through unchanged
-│   └── types.rs                — EdnValue, Pattern, DatalogQuery, AsOf, ValidAt, WhereClause, BinOp, UnaryOp, Expr, WindowFunc, Order, WindowSpec, FindSpec::Window
+│   └── types.rs                — EdnValue, Pattern, DatalogQuery, AsOf, ValidAt, WhereClause, BinOp, UnaryOp, Expr, WindowFunc, Order, WindowSpec, FindSpec::Window; WindowFunc::Udf(String) and UnaryOp::Udf(String) variants for user-defined functions (resolved at runtime)
 └── storage/
     ├── mod.rs                  — StorageBackend trait, FileHeader v6, CommittedFactReader / CommittedIndexReader traits
     ├── persistent_facts.rs     — PersistentFactStorage: v6 save/load, CommittedFactLoaderImpl
@@ -193,5 +193,5 @@ CRC32-protected entries ensure partial writes (from crashes) are safely discarde
 - Concurrent reads via `Arc<RwLock<FactStorage>>`
 - Exclusive write via `Mutex<WriteTransaction>`
 - Rule registry is independently `Arc<RwLock<RuleRegistry>>`
-- Function registry (`FunctionRegistry`) is `Arc<RwLock<FunctionRegistry>>` — shared between all query executions; built-in aggregates registered at startup; Phase 7.7b will expose this for UDF registration
+- Function registry (`FunctionRegistry`) is `Arc<RwLock<FunctionRegistry>>` — shared between all query executions; built-in aggregates registered at startup; user-defined aggregates and predicates registered via `register_aggregate` / `register_predicate` (Phase 7.7b)
 - Page cache uses read-lock on hits, write-lock only on misses — minimises contention for read-heavy workloads
