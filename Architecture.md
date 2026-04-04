@@ -6,7 +6,7 @@
 src/
 ├── main.rs                     — binary entry point (interactive REPL)
 ├── lib.rs                      — public API exports
-├── db.rs                       — public embedded API: Minigraf, OpenOptions, WriteTransaction; register_aggregate(name, init, step, finalise) and register_predicate(name, f) for UDF registration
+├── db.rs                       — public embedded API: Minigraf, OpenOptions, WriteTransaction; register_aggregate / register_predicate for UDFs; prepare(query_str) -> PreparedQuery
 ├── repl.rs                     — interactive Datalog REPL console
 ├── temporal.rs                 — UTC timestamp parsing (avoids chrono CVE GHSA-wcg3-cvx6-7396)
 ├── wal.rs                      — write-ahead log: WalWriter, WalReader, CRC32 entries
@@ -22,7 +22,8 @@ src/
 │   ├── stratification.rs       — DependencyGraph, stratify(): negative edges + cycle detection
 │   ├── rules.rs                — RuleRegistry: thread-safe rule management; stratify() on register
 │   ├── optimizer.rs            — selectivity-based query plan optimizer (disabled under wasm); Expr clauses passed through unchanged
-│   └── types.rs                — EdnValue, Pattern, DatalogQuery, AsOf, ValidAt, WhereClause, BinOp, UnaryOp, Expr, WindowFunc, Order, WindowSpec, FindSpec::Window; WindowFunc::Udf(String) and UnaryOp::Udf(String) variants for user-defined functions (resolved at runtime)
+│   ├── prepared.rs             — PreparedQuery: parse-once/execute-many with named $slot bind slots; BindValue enum (Entity/Val/TxCount/Timestamp/AnyValidTime); prepare_query(), substitute(); 19 unit tests
+│   └── types.rs                — EdnValue (incl. BindSlot), Pattern, DatalogQuery, AsOf (incl. Slot), ValidAt (incl. Slot), WhereClause, BinOp, UnaryOp, Expr (incl. Slot), WindowFunc, Order, WindowSpec, FindSpec::Window; WindowFunc::Udf(String) and UnaryOp::Udf(String) variants for user-defined functions (resolved at runtime)
 └── storage/
     ├── mod.rs                  — StorageBackend trait, FileHeader v6, CommittedFactReader / CommittedIndexReader traits
     ├── persistent_facts.rs     — PersistentFactStorage: v6 save/load, CommittedFactLoaderImpl
@@ -195,3 +196,4 @@ CRC32-protected entries ensure partial writes (from crashes) are safely discarde
 - Rule registry is independently `Arc<RwLock<RuleRegistry>>`
 - Function registry (`FunctionRegistry`) is `Arc<RwLock<FunctionRegistry>>` — shared between all query executions; built-in aggregates registered at startup; user-defined aggregates and predicates registered via `register_aggregate` / `register_predicate` (Phase 7.7b)
 - Page cache uses read-lock on hits, write-lock only on misses — minimises contention for read-heavy workloads
+- `PreparedQuery` holds `Arc` clones of `FactStorage`, `RuleRegistry`, and `FunctionRegistry` — each `execute()` call re-reads live store state (new facts visible) while the query plan is reused

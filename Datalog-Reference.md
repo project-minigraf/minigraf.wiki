@@ -597,6 +597,67 @@ Rules use semi-naive fixed-point evaluation. Cycles in the graph are handled cor
 
 ---
 
+## Prepared Statements (Rust API)
+
+Parse and plan a query once; execute it many times with different bind values — including temporal filters — without re-parsing or re-planning on each call.
+
+### Syntax
+
+`$identifier` tokens (dollar sign + identifier) are **bind slots** — named parameters substituted at execute time:
+
+```datalog
+;; Entity slot, as-of slot, valid-at slot
+(query [:find ?status
+        :as-of $tx
+        :valid-at $date
+        :where [$entity :employment/status ?status]])
+```
+
+### Bind slot positions and permitted types
+
+| Position | Permitted `BindValue` variants |
+|---|---|
+| Entity in pattern (`[$entity :attr ?v]`) | `Entity(Uuid)` |
+| Value in pattern (`[?e :attr $val]`) | `Val(Value)` |
+| `:as-of $tx` | `TxCount(u64)`, `Timestamp(i64)` |
+| `:valid-at $date` | `Timestamp(i64)`, `AnyValidTime` |
+
+**Attribute position is not parameterisable** — substituting the attribute name at execute time would make it impossible to select the correct index at prepare time, defeating plan reuse.
+
+### API
+
+```rust
+use minigraf::{Minigraf, OpenOptions, BindValue};
+
+let db = OpenOptions::new().path("agents.graph").open()?;
+
+// Prepare once — parses, validates, and computes the query plan
+let pq = db.prepare(
+    "(query [:find ?belief
+             :as-of $tx
+             :where [$entity :belief/value ?belief]])"
+)?;
+
+// Execute many times — plan is reused, only bind values are substituted
+let r1 = pq.execute(&[
+    ("tx",     BindValue::TxCount(50)),
+    ("entity", BindValue::Entity(alice_id)),
+])?;
+
+let r2 = pq.execute(&[
+    ("tx",     BindValue::TxCount(75)),
+    ("entity", BindValue::Entity(bob_id)),
+])?;
+```
+
+### Notes
+
+- `PreparedQuery` holds `Arc` clones of the live fact store — each `execute()` sees the current state (including facts transacted after `prepare()`)
+- `db.execute(str)` string API is unchanged — no breaking change
+- `BindValue::AnyValidTime` is the programmatic equivalent of writing `:any-valid-time` in the query string
+
+---
+
 ## Explicit Transactions (Rust API)
 
 ```rust
@@ -635,3 +696,4 @@ Multi-line input is supported — press Enter on an incomplete expression to con
 - **Disjunction** (`or` / `or-join`) supported — see [Disjunction](#disjunction) above.
 - **User-defined aggregate functions** (`register_aggregate`) usable in `:find` grouping and `:over` window clauses — see [User-Defined Functions](#user-defined-functions) above.
 - **User-defined predicate functions** (`register_predicate`) usable in `[(name? ?var)]` `:where` clauses — see [User-Defined Functions](#user-defined-functions) above.
+- **Prepared statements** (`db.prepare(str)` → `PreparedQuery`) — parse + plan once, execute many times with named `$slot` bind values — see [Prepared Statements](#prepared-statements-rust-api) above.

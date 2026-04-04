@@ -51,6 +51,30 @@ In a distributed fleet where multiple agent nodes need to share a single memory 
 
 Minigraf's transaction time is based on `tx_count` — a monotonic counter *per database instance*, not wall-clock time. Clock drift between machines does not affect the correctness of the bitemporal ordering within a single `.graph` file. The concern only arises if you attempt to merge two independently-operated instances, which Minigraf does not support.
 
+### Prepared statements for the agentic memory loop
+
+An agent running thousands of belief-state queries per session should not re-parse and re-plan the same query shape on every call. Prepared statements eliminate that overhead:
+
+```rust
+// Prepare once at session startup
+let pq = db.prepare(
+    "(query [:find ?belief
+             :as-of $tx
+             :where [$entity :belief/value ?belief]])"
+)?;
+
+// Execute thousands of times with different entity IDs and tx counts
+for (entity_id, tx) in agent_queries {
+    let beliefs = pq.execute(&[
+        ("tx",     BindValue::TxCount(tx)),
+        ("entity", BindValue::Entity(entity_id)),
+    ])?;
+    // process beliefs...
+}
+```
+
+The query plan — join order, index selection, temporal filter structure — is computed once at `prepare()` time and reused on every `execute()`. Only the bind values differ. This is the `$slot` temporal parameterisation pattern: the same loop runs at any historical snapshot by varying the `TxCount` or `Timestamp` bind value.
+
 ### Pairing with vector stores (GraphRAG pattern)
 
 Minigraf has no vector search — and doesn't need it. In a complete agentic memory stack, the two layers are complementary:
