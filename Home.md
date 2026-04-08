@@ -18,3 +18,4 @@ Welcome to the Minigraf wiki. Use the sidebar or the links below to navigate.
 - [BENCHMARKS.md](https://github.com/adityamukho/minigraf/blob/main/BENCHMARKS.md)
 - [PHILOSOPHY.md](https://github.com/adityamukho/minigraf/blob/main/PHILOSOPHY.md)
 - [CONTRIBUTING.md](https://github.com/adityamukho/minigraf/blob/main/CONTRIBUTING.md)
+- **[Demo: Temporal Reasoning](https://github.com/adityamukho/temporal_reasoning)** — Working AI agent using Minigraf's bi-temporal model
