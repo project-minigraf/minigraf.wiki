@@ -186,6 +186,80 @@ Two distinct WASM targets:
 
 - **Server-side WASM (`wasm32-wasip1` / WASI)**: Standard `cargo build` to a WASI target; runs inside Wasmtime, Wasmer, Cloudflare Workers, and Fastly Compute. In-memory operation only (Phase 8.1b); more secure than Docker for agent sandboxing.
 
+### Browser WASM — Phase 8.1a
+
+Minigraf's browser build compiles to `wasm32-unknown-unknown` via `wasm-pack` and exposes a `BrowserDb` JavaScript/TypeScript class backed by IndexedDB. Data persists across page reloads.
+
+#### Build
+
+```bash
+# Install wasm-pack if needed
+curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+
+wasm-pack build --target web --features browser
+# Output: pkg/ — contains minigraf_bg.wasm, minigraf.js, minigraf.d.ts
+```
+
+#### JavaScript API
+
+```javascript
+import init, { BrowserDb } from './pkg/minigraf.js';
+await init();
+
+// Persistent database (IndexedDB-backed)
+const db = await BrowserDb.open('my-graph');
+
+// In-memory database (testing / ephemeral use)
+const mem = BrowserDb.openInMemory();
+
+// Execute Datalog — returns a JSON string
+const result = JSON.parse(await db.execute(
+  '(transact [{:db/id "alice" :person/name "Alice" :person/age 30}])'
+));
+// { "transacted": 1 }
+
+const query = JSON.parse(await db.execute(
+  '(query [:find ?name ?age :where [?e :person/name ?name] [?e :person/age ?age]])'
+));
+// { "variables": ["?name", "?age"], "results": [["Alice", 30]] }
+```
+
+#### Response shapes
+
+| Command | JSON shape |
+|---|---|
+| `transact` | `{"transacted": <tx_id>}` |
+| `retract` | `{"retracted": <tx_id>}` |
+| `query` | `{"variables": [...], "results": [[...]]}` |
+| `rule` | `{"ok": true}` |
+
+#### Checkpoint and portability
+
+`execute()` flushes dirty pages automatically. Call `checkpoint()` explicitly only after `importGraph()` or large bulk operations:
+
+```javascript
+await db.checkpoint();
+```
+
+Export the database as a portable `.graph` blob (byte-for-bit compatible with native files):
+
+```javascript
+const blob = db.exportGraph();           // Uint8Array
+const file = new File([blob], 'db.graph');
+
+// Import a native .graph file (must be checkpointed — no pending WAL)
+const bytes = new Uint8Array(await file.arrayBuffer());
+await db.importGraph(bytes);
+```
+
+#### Constraints
+
+- **Browser only**: `BrowserDb` requires a browser environment with IndexedDB. Not compatible with Node.js, Deno, or Bun.
+- **Single-threaded**: Runs on the main thread or in a Web Worker; no shared state between workers.
+- **npm package**: `@minigraf/core` release planned for Phase 8.2.
+
+---
+
 ### Server-side WASM (WASI) — Phase 8.1b
 
 WASI (WebAssembly System Interface) is a capability-based standard that gives WebAssembly programs access to OS-like primitives — stdin/stdout, clocks — without requiring a JavaScript engine. Minigraf compiles to `wasm32-wasip1` and runs in any WASI-compatible runtime.
