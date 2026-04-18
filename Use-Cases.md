@@ -212,6 +212,8 @@ echo '(transact [{:db/id "e1" :name "Alice"}])' | \
 
 The REPL reads commands from stdin and writes results to stdout, one result per line. All data is in-memory and discarded when the process exits.
 
+> **Note:** The `--dir <path>` flag grants WASI filesystem access. The in-memory REPL does not read or write files, so `--dir` is not required. Add it only if you extend Minigraf with file-backed storage in a future phase.
+
 #### Constraints
 
 - **In-memory only**: WASI Phase 8.1b does not expose file-backed storage. Each invocation starts with an empty database.
@@ -225,15 +227,15 @@ Minigraf can be embedded in any Wasmtime or Wasmer host. The host pipes Datalog 
 
 ```rust
 use wasmtime::*;
-use wasmtime_wasi::WasiCtxBuilder;
+use wasmtime_wasi::preview1::{self, WasiP1Ctx};
 
 let engine = Engine::default();
-let mut linker = Linker::new(&engine);
-wasmtime_wasi::add_to_linker(&mut linker, |s| s)?;
+let mut linker: Linker<WasiP1Ctx> = Linker::new(&engine);
+preview1::add_to_linker_sync(&mut linker, |ctx| ctx)?;
 
-let wasi = WasiCtxBuilder::new()
+let wasi = wasmtime_wasi::WasiCtxBuilder::new()
     .inherit_stdio()
-    .build();
+    .build_p1();
 let mut store = Store::new(&engine, wasi);
 
 let module = Module::from_file(&engine, "minigraf.wasm")?;
@@ -242,22 +244,13 @@ let start = instance.get_typed_func::<(), ()>(&mut store, "_start")?;
 start.call(&mut store, ())?;
 ```
 
-**Wasmer (Go):**
+**Wasmer and other runtimes:**
 
-```go
-import (
-    "github.com/wasmerio/wasmer-go/wasmer"
-)
+Each WASI runtime provides its own embedding API. Consult the runtime's documentation for the language of your choice:
+- [Wasmtime embedding docs](https://docs.wasmtime.dev/lang.html) — Rust, Python, C, Go, .NET, Ruby
+- [Wasmer embedding docs](https://docs.wasmer.io/sdk) — Rust, Python, JavaScript, Go, C/C++, PHP
 
-engine := wasmer.NewEngine()
-store := wasmer.NewStore(engine)
-module, _ := wasmer.NewModule(store, wasmBytes)
-wasiEnv, _ := wasmer.NewWasiStateBuilder("minigraf").Finalize()
-importObject, _ := wasiEnv.GenerateImportObject(store, module)
-instance, _ := wasmer.NewInstance(module, importObject)
-start, _ := instance.Exports.GetFunction("_start")
-start()
-```
+The WASM binary produced by `cargo build --target wasm32-wasip1` follows the standard WASI Preview 1 ABI and works with any compliant host.
 
 #### Cloudflare Workers / Fastly Compute
 
