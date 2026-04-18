@@ -184,7 +184,84 @@ Two distinct WASM targets:
 
 - **Browser (`wasm32-unknown-unknown`)**: Compiled and packaged with `wasm-pack`, which generates a `.wasm` binary, JavaScript glue code, and TypeScript `.d.ts` definitions. Public API annotated with `#[wasm_bindgen]`. Storage uses IndexedDB with page-granular records — only dirty pages are written on checkpoint. Published to npm as `@minigraf/core`.
 
-- **Server-side WASM (`wasm32-wasip1` / WASI)**: Standard `cargo build` to a WASI target; runs inside Wasmtime, Wasmer, or Cloudflare Workers. `FileBackend` works as-is via the WASI filesystem API. More secure than Docker for agent sandboxing.
+- **Server-side WASM (`wasm32-wasip1` / WASI)**: Standard `cargo build` to a WASI target; runs inside Wasmtime, Wasmer, Cloudflare Workers, and Fastly Compute. In-memory operation only (Phase 8.1b); more secure than Docker for agent sandboxing.
+
+### Server-side WASM (WASI) — Phase 8.1b
+
+WASI (WebAssembly System Interface) is a capability-based standard that gives WebAssembly programs access to OS-like primitives — stdin/stdout, clocks — without requiring a JavaScript engine. Minigraf compiles to `wasm32-wasip1` and runs in any WASI-compatible runtime.
+
+#### Build
+
+```bash
+rustup target add wasm32-wasip1
+cargo build --target wasm32-wasip1 --release --bin minigraf
+# Output: target/wasm32-wasip1/release/minigraf.wasm
+```
+
+#### Run
+
+```bash
+# Wasmtime — pipe Datalog commands via stdin
+echo '(transact [{:db/id "e1" :name "Alice"}])' | \
+  wasmtime run target/wasm32-wasip1/release/minigraf.wasm
+
+# Wasmer
+echo '(transact [{:db/id "e1" :name "Alice"}])' | \
+  wasmer run target/wasm32-wasip1/release/minigraf.wasm
+```
+
+The REPL reads commands from stdin and writes results to stdout, one result per line. All data is in-memory and discarded when the process exits.
+
+#### Constraints
+
+- **In-memory only**: WASI Phase 8.1b does not expose file-backed storage. Each invocation starts with an empty database.
+- **Single-threaded**: WASI Preview 1 has no thread support. Concurrent access from multiple threads is not possible by design; `Mutex`/`RwLock` compile as single-threaded stubs.
+
+#### Embedding in host applications
+
+Minigraf can be embedded in any Wasmtime or Wasmer host. The host pipes Datalog commands to stdin and reads results from stdout.
+
+**Wasmtime (Rust):**
+
+```rust
+use wasmtime::*;
+use wasmtime_wasi::WasiCtxBuilder;
+
+let engine = Engine::default();
+let mut linker = Linker::new(&engine);
+wasmtime_wasi::add_to_linker(&mut linker, |s| s)?;
+
+let wasi = WasiCtxBuilder::new()
+    .inherit_stdio()
+    .build();
+let mut store = Store::new(&engine, wasi);
+
+let module = Module::from_file(&engine, "minigraf.wasm")?;
+let instance = linker.instantiate(&mut store, &module)?;
+let start = instance.get_typed_func::<(), ()>(&mut store, "_start")?;
+start.call(&mut store, ())?;
+```
+
+**Wasmer (Go):**
+
+```go
+import (
+    "github.com/wasmerio/wasmer-go/wasmer"
+)
+
+engine := wasmer.NewEngine()
+store := wasmer.NewStore(engine)
+module, _ := wasmer.NewModule(store, wasmBytes)
+wasiEnv, _ := wasmer.NewWasiStateBuilder("minigraf").Finalize()
+importObject, _ := wasiEnv.GenerateImportObject(store, module)
+instance, _ := wasmer.NewInstance(module, importObject)
+start, _ := instance.Exports.GetFunction("_start")
+start()
+```
+
+#### Cloudflare Workers / Fastly Compute
+
+Both platforms support WASI. Build the binary as above and follow the platform's WASM deployment guide. Note that these platforms' WASI support is evolving — check the respective documentation for the latest compatibility status.
 
 The `wasm` feature flag already gates `optimizer.rs` to keep the browser binary lean.
 
