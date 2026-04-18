@@ -151,7 +151,7 @@ Minigraf does not provide built-in sync — this is intentional. The recommended
 
 ## WASM / Browser
 
-Minigraf's single-file, zero-configuration design maps cleanly onto the browser environment. The planned Phase 8 WASM backend persists data in IndexedDB using page-granular records (one IndexedDB entry per 4KB page), giving browser applications a persistent, queryable graph database with no server required.
+Minigraf's single-file, zero-configuration design maps cleanly onto the browser environment. The Phase 8.1a WASM backend (complete as of v0.20.0) persists data in IndexedDB using page-granular records (one IndexedDB entry per 4KB page), giving browser applications a persistent, queryable graph database with no server required.
 
 ### Why a graph database in the browser
 
@@ -184,7 +184,7 @@ Two distinct WASM targets:
 
 - **Browser (`wasm32-unknown-unknown`)**: Compiled and packaged with `wasm-pack`, which generates a `.wasm` binary, JavaScript glue code, and TypeScript `.d.ts` definitions. Public API annotated with `#[wasm_bindgen]`. Storage uses IndexedDB with page-granular records — only dirty pages are written on checkpoint. Published to npm as `@minigraf/core`.
 
-- **Server-side WASM (`wasm32-wasip1` / WASI)**: Standard `cargo build` to a WASI target; runs inside Wasmtime, Wasmer, Cloudflare Workers, and Fastly Compute. In-memory operation only (Phase 8.1b); more secure than Docker for agent sandboxing.
+- **Server-side WASM (`wasm32-wasip1` / WASI)**: Standard `cargo build` to a WASI target; runs inside Wasmtime, Wasmer, Cloudflare Workers, and Fastly Compute. Complete as of Phase 8.1b (v0.20.0); more secure than Docker for agent sandboxing.
 
 ### Browser WASM — Phase 8.1a
 
@@ -214,7 +214,7 @@ const mem = BrowserDb.openInMemory();
 
 // Execute Datalog — returns a JSON string
 const result = JSON.parse(await db.execute(
-  '(transact [{:db/id "alice" :person/name "Alice" :person/age 30}])'
+  '(transact [[:alice :person/name "Alice"] [:alice :person/age 30]])'
 ));
 // { "transacted": 1 }
 
@@ -276,11 +276,11 @@ cargo build --target wasm32-wasip1 --release --bin minigraf
 
 ```bash
 # Wasmtime — pipe Datalog commands via stdin
-echo '(transact [{:db/id "e1" :name "Alice"}])' | \
+echo '(transact [[:alice :name "Alice"]])' | \
   wasmtime run target/wasm32-wasip1/release/minigraf.wasm
 
 # Wasmer
-echo '(transact [{:db/id "e1" :name "Alice"}])' | \
+echo '(transact [[:alice :name "Alice"]])' | \
   wasmer run target/wasm32-wasip1/release/minigraf.wasm
 ```
 

@@ -35,7 +35,7 @@ src/
     └── backend/
         ├── file.rs             — FileBackend: single .graph file, cross-platform
         ├── memory.rs           — MemoryBackend: in-memory backend for testing
-        └── indexeddb.rs        — future WASM/browser backend (Phase 8)
+        └── indexeddb.rs        — browser WASM backend: IndexedDbBackend, page-granular (Phase 8.1a ✅)
 ```
 
 ---
