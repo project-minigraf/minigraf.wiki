@@ -180,7 +180,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.adityamukho:minigraf-android:0.21.0")
+    implementation("io.github.adityamukho:minigraf-android:0.21.1")
 }
 ```
 
