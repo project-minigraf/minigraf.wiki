@@ -139,9 +139,227 @@ Mobile data is inherently eventually consistent. A user records a fact offline, 
 - **Local AI context** — On-device LLMs need structured facts to reason over; Minigraf as the relational backbone
 - **Offline-first productivity apps** — Task managers, CRMs, project trackers where the device is the source of truth
 
-### Integration (Phase 8)
+### Integration
 
-Rust compiles to native machine code for each mobile architecture. Phase 8 will ship a `minigraf-ffi` crate using [UniFFI](https://github.com/mozilla/uniffi-rs) to auto-generate Kotlin and Swift wrappers. Release artifacts: a `.xcframework` for iOS and a `.aar` for Android. Mobile developers will not need to touch Rust.
+Minigraf ships native bindings for both mobile platforms via [UniFFI](https://github.com/mozilla/uniffi-rs). No Rust knowledge required — you use the `MiniGrafDb` class through idiomatic Kotlin or Swift.
+
+| Platform | Artifact | Distribution |
+|---|---|---|
+| Android | `minigraf-android-<version>.aar` | GitHub Packages (Maven) |
+| iOS | `MinigrafKit-<version>.xcframework.zip` | Swift Package Manager |
+
+---
+
+#### Android (Kotlin)
+
+##### 1 — Authenticate with GitHub Packages
+
+GitHub Packages requires a GitHub account. Add your credentials to `~/.gradle/gradle.properties` (never commit this file):
+
+```properties
+gpr.user=YOUR_GITHUB_USERNAME
+gpr.key=YOUR_GITHUB_TOKEN
+```
+
+A token with `read:packages` scope is sufficient. Generate one at GitHub → Settings → Developer settings → Personal access tokens.
+
+##### 2 — Add the repository and dependency
+
+In your module `build.gradle.kts`:
+
+```kotlin
+repositories {
+    maven {
+        name = "MinigrafGitHubPackages"
+        url = uri("https://maven.pkg.github.com/adityamukho/minigraf")
+        credentials {
+            username = providers.gradleProperty("gpr.user").orNull
+            password = providers.gradleProperty("gpr.key").orNull
+        }
+    }
+}
+
+dependencies {
+    implementation("io.github.adityamukho:minigraf-android:0.21.0")
+}
+```
+
+##### 3 — Use in Kotlin
+
+```kotlin
+import io.github.adityamukho.minigraf.MiniGrafDb
+import io.github.adityamukho.minigraf.MiniGrafError
+import org.json.JSONObject
+
+// File-backed database (persists to the app's data directory)
+val db = MiniGrafDb.open(context.filesDir.absolutePath + "/myapp.graph")
+
+// In-memory database (tests, ephemeral use)
+val memDb = MiniGrafDb.openInMemory()
+
+// Assert facts
+db.execute("""
+    (transact [[:alice :person/name "Alice"]
+               [:alice :person/age 30]
+               [:alice :friend :bob]
+               [:bob   :person/name "Bob"]])
+""")
+
+// Query — returns a JSON string
+val json = db.execute("""
+    (query [:find ?name ?age
+            :where [?e :person/name ?name]
+                   [?e :person/age  ?age]])
+""")
+val result = JSONObject(json)
+// result.getJSONArray("variables") == ["?name", "?age"]
+// result.getJSONArray("results").getJSONArray(0).getString(0) == "Alice"
+
+// Time travel — state as of transaction 1
+val snapshot = db.execute(
+    "(query [:find ?age :as-of 1 :where [:alice :person/age ?age]])"
+)
+
+// Flush dirty pages to disk
+db.checkpoint()
+```
+
+##### Response shapes
+
+| Command | JSON |
+|---|---|
+| `transact` | `{"transacted": <tx_count>}` |
+| `retract` | `{"retracted": <tx_count>}` |
+| `query` | `{"variables": [...], "results": [[...]]}` |
+| `rule` | `{"ok": true}` |
+
+##### Error handling
+
+UniFFI generates a sealed class hierarchy extending `Exception`:
+
+```kotlin
+try {
+    db.execute("(bad datalog)")
+} catch (e: MiniGrafError.Parse) {
+    Log.e("Minigraf", "Parse error: ${e.msg}")
+} catch (e: MiniGrafError.Query) {
+    Log.e("Minigraf", "Query error: ${e.msg}")
+} catch (e: MiniGrafError.Storage) {
+    Log.e("Minigraf", "Storage error: ${e.msg}")
+}
+```
+
+##### Threading
+
+`MiniGrafDb` is internally `Arc<Mutex<_>>` — safe to share, but each call blocks the calling thread. Wrap in `withContext(Dispatchers.IO)`:
+
+```kotlin
+val rows = withContext(Dispatchers.IO) {
+    JSONObject(db.execute("(query [:find ?e :where [?e :type :event]])"))
+        .getJSONArray("results")
+}
+```
+
+---
+
+#### iOS (Swift)
+
+##### 1 — Add the package
+
+In Xcode: **File → Add Package Dependencies**, enter the repository URL:
+
+```
+https://github.com/adityamukho/minigraf
+```
+
+Select **Up to Next Major Version** from `0.21.0`.
+
+Or add it directly to your `Package.swift`:
+
+```swift
+// Package.swift
+dependencies: [
+    .package(url: "https://github.com/adityamukho/minigraf", from: "0.21.0"),
+],
+targets: [
+    .target(
+        name: "YourTarget",
+        dependencies: [
+            .product(name: "MinigrafKit", package: "minigraf"),
+        ]
+    ),
+],
+```
+
+##### 2 — Use in Swift
+
+```swift
+import MinigrafKit
+
+// File-backed database (persists to the app's Documents directory)
+let docsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+let dbPath = docsURL.appendingPathComponent("myapp.graph").path
+let db = try MiniGrafDb.open(path: dbPath)
+
+// In-memory database (tests, ephemeral use)
+let memDb = try MiniGrafDb.openInMemory()
+
+// Assert facts
+try db.execute(datalog: """
+    (transact [[:alice :person/name "Alice"]
+               [:alice :person/age 30]
+               [:alice :friend :bob]
+               [:bob   :person/name "Bob"]])
+""")
+
+// Query — returns a JSON string
+let json = try db.execute(datalog: """
+    (query [:find ?name ?age
+            :where [?e :person/name ?name]
+                   [?e :person/age  ?age]])
+""")
+
+if let data = json.data(using: .utf8),
+   let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+   let rows = result["results"] as? [[Any]] {
+    let name = rows[0][0] as? String  // "Alice"
+    let age  = rows[0][1] as? Int     // 30
+}
+
+// Time travel — state as of transaction 1
+let snapshot = try db.execute(
+    datalog: "(query [:find ?age :as-of 1 :where [:alice :person/age ?age]])"
+)
+
+// Flush dirty pages to disk
+try db.checkpoint()
+```
+
+##### Error handling
+
+UniFFI generates a Swift `enum` conforming to `Error`:
+
+```swift
+do {
+    try db.execute(datalog: "(bad datalog)")
+} catch MiniGrafError.Parse(let msg) {
+    print("Parse error: \(msg)")
+} catch MiniGrafError.Query(let msg) {
+    print("Query error: \(msg)")
+} catch MiniGrafError.Storage(let msg) {
+    print("Storage error: \(msg)")
+}
+```
+
+##### Threading
+
+`MiniGrafDb` calls block the calling thread. Dispatch to a background executor:
+
+```swift
+let json = try await Task.detached(priority: .utility) {
+    try db.execute(datalog: "(query [:find ?e :where [?e :type :event]])")
+}.value
+```
 
 ### A note on sync
 
