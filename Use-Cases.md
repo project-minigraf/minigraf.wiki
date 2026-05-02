@@ -171,7 +171,7 @@ In your module `build.gradle.kts`:
 repositories {
     maven {
         name = "MinigrafGitHubPackages"
-        url = uri("https://maven.pkg.github.com/adityamukho/minigraf")
+        url = uri("https://maven.pkg.github.com/project-minigraf/minigraf")
         credentials {
             username = providers.gradleProperty("gpr.user").orNull
             password = providers.gradleProperty("gpr.key").orNull
@@ -180,7 +180,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.adityamukho:minigraf-android:0.21.1")
+    implementation("io.github.adityamukho:minigraf-android:1.0.0")
 }
 ```
 
@@ -269,17 +269,17 @@ val rows = withContext(Dispatchers.IO) {
 In Xcode: **File → Add Package Dependencies**, enter the repository URL:
 
 ```
-https://github.com/adityamukho/minigraf
+https://github.com/project-minigraf/minigraf
 ```
 
-Select **Up to Next Major Version** from `0.21.0`.
+Select **Up to Next Major Version** from `1.0.0`.
 
 Or add it directly to your `Package.swift`:
 
 ```swift
 // Package.swift
 dependencies: [
-    .package(url: "https://github.com/adityamukho/minigraf", from: "0.21.0"),
+    .package(url: "https://github.com/project-minigraf/minigraf", from: "1.0.0"),
 ],
 targets: [
     .target(
@@ -400,7 +400,7 @@ Browser apps built on a local-first architecture face the same eventual-consiste
 
 Two distinct WASM targets:
 
-- **Browser (`wasm32-unknown-unknown`)**: Compiled and packaged with `wasm-pack`, which generates a `.wasm` binary, JavaScript glue code, and TypeScript `.d.ts` definitions. Public API annotated with `#[wasm_bindgen]`. Storage uses IndexedDB with page-granular records — only dirty pages are written on checkpoint. Published to npm as `@minigraf/core`.
+- **Browser (`wasm32-unknown-unknown`)**: Compiled and packaged with `wasm-pack`, which generates a `.wasm` binary, JavaScript glue code, and TypeScript `.d.ts` definitions. Public API annotated with `#[wasm_bindgen]`. Storage uses IndexedDB with page-granular records — only dirty pages are written on checkpoint. Published to npm as `@minigraf/browser`.
 
 - **Server-side WASM (`wasm32-wasip1` / WASI)**: Standard `cargo build` to a WASI target; runs inside Wasmtime, Wasmer, Cloudflare Workers, and Fastly Compute. Complete as of Phase 8.1b (v0.20.0); more secure than Docker for agent sandboxing.
 
@@ -415,13 +415,13 @@ Minigraf's browser build compiles to `wasm32-unknown-unknown` via `wasm-pack` an
 curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 
 wasm-pack build --target web --features browser
-# Output: pkg/ — contains minigraf_bg.wasm, minigraf.js, minigraf.d.ts
+# Output: minigraf-wasm/ — contains minigraf_bg.wasm, minigraf.js, minigraf.d.ts
 ```
 
 #### JavaScript API
 
 ```javascript
-import init, { BrowserDb } from './pkg/minigraf.js';
+import init, { BrowserDb } from './minigraf-wasm/minigraf.js';
 await init();
 
 // Persistent database (IndexedDB-backed)
@@ -474,7 +474,7 @@ await db.importGraph(bytes);
 
 - **Browser only**: `BrowserDb` requires a browser environment with IndexedDB. Not compatible with Node.js, Deno, or Bun.
 - **Single-threaded**: Runs on the main thread or in a Web Worker; no shared state between workers.
-- **npm package**: `@minigraf/core` release planned for Phase 8.2.
+- **Install**: `npm install @minigraf/browser`
 
 ---
 
@@ -544,6 +544,30 @@ Each WASI runtime provides its own embedding API. Consult the runtime's document
 
 The WASM binary produced by `cargo build --target wasm32-wasip1` follows the standard WASI Preview 1 ABI and works with any compliant host.
 
+### Node.js
+
+For Node.js consumers, the `@minigraf/wasi` npm package provides an ESM loader:
+
+```sh
+npm install @minigraf/wasi
+```
+
+```js
+import { WASI } from "node:wasi";
+import { startMinigrafWasi } from "@minigraf/wasi";
+
+const wasi = new WASI({
+  version: "preview1",
+  args: ["minigraf"],
+  env: process.env,
+  preopens: { "/tmp": "/tmp" },
+});
+
+await startMinigrafWasi(wasi);
+```
+
+Use `MINIGRAF_WASI_WASM_PATH` or the `wasmPath` option to point the loader at an alternate `.wasm` file.
+
 #### Cloudflare Workers / Fastly Compute
 
 Both platforms support WASI. Build the binary as above and follow the platform's WASM deployment guide. Note that these platforms' WASI support is evolving — check the respective documentation for the latest compatibility status.
@@ -553,3 +577,98 @@ The `wasm` feature flag already gates `optimizer.rs` to keep the browser binary 
 ### Portability: export and import as a `.graph` file
 
 Although the browser backend stores data as page-granular IndexedDB records internally, the `.graph` binary format is preserved for portability. A database created on desktop can be loaded in the browser, and vice versa. Export (download) reconstructs the file by reading pages in order; import (upload) writes each page to IndexedDB.
+
+---
+
+## Python
+
+Minigraf for Python ships as `minigraf` on PyPI with pre-built wheels for Linux x86_64/aarch64, macOS universal2, and Windows x86_64. No Rust toolchain required.
+
+```sh
+pip install minigraf
+```
+
+```python
+from minigraf import MiniGrafDb
+
+db = MiniGrafDb.open("myapp.graph")
+db.execute('(transact [[:alice :person/name "Alice"] [:alice :person/age 30]])')
+result = db.execute('(query [:find ?name :where [?e :person/name ?name]])')
+# '{"variables":["?name"],"results":[["Alice"]]}'
+
+db.checkpoint()
+```
+
+See [`minigraf-ffi/python/README.md`](https://github.com/project-minigraf/minigraf/blob/main/minigraf-ffi/python/README.md) for the full API reference.
+
+---
+
+## Node.js / TypeScript
+
+Minigraf for Node.js ships as `minigraf` on npm — a native addon (not WASM) with pre-built binaries. No build step required.
+
+```sh
+npm install minigraf
+```
+
+```typescript
+import { MiniGrafDb } from 'minigraf';
+
+const db = new MiniGrafDb('myapp.graph');
+db.execute('(transact [[:alice :person/name "Alice"] [:alice :person/age 30]])');
+const result = db.execute('(query [:find ?name :where [?e :person/name ?name]])');
+// '{"variables":["?name"],"results":[["Alice"]]}'
+
+db.checkpoint();
+```
+
+See [`minigraf-node/README.md`](https://github.com/project-minigraf/minigraf/blob/main/minigraf-node/README.md) for the full API reference.
+
+---
+
+## Java / JVM
+
+Minigraf for Java and Kotlin ships as `io.github.adityamukho:minigraf-jvm` on Maven Central — a fat JAR with embedded native libraries. No Rust toolchain required.
+
+```kotlin
+// build.gradle.kts
+dependencies {
+    implementation("io.github.adityamukho:minigraf-jvm:1.0.0")
+}
+```
+
+```kotlin
+import io.github.adityamukho.minigraf.MiniGrafDb
+
+val db = MiniGrafDb.open("/path/to/myapp.graph")
+db.execute("""(transact [[:alice :person/name "Alice"]])""")
+val result = db.execute("""(query [:find ?name :where [?e :person/name ?name]])""")
+```
+
+See [`minigraf-ffi/java/README.md`](https://github.com/project-minigraf/minigraf/blob/main/minigraf-ffi/java/README.md) for the full API reference including Maven coordinates and threading notes.
+
+---
+
+## C FFI
+
+Minigraf for C ships as platform tarballs on GitHub Releases — a stable C header (`minigraf.h`) and prebuilt shared and static libraries. Suitable for any language with a C FFI.
+
+Download from [GitHub Releases](https://github.com/project-minigraf/minigraf/releases):
+
+```sh
+# Linux x86_64
+curl -L https://github.com/project-minigraf/minigraf/releases/download/v1.0.0/minigraf-c-v1.0.0-x86_64-unknown-linux-gnu.tar.gz | tar xz
+```
+
+```c
+#include "minigraf.h"
+
+MiniGrafDb *db = minigraf_open("myapp.graph", NULL);
+char *result = minigraf_execute(
+    db, "(transact [[:alice :person/name \"Alice\"]])", NULL
+);
+minigraf_string_free(result);
+minigraf_close(db);
+```
+
+Memory contract mirrors SQLite: `minigraf_execute` returns a heap-allocated string; call `minigraf_string_free` to release it. See [`minigraf-c/README.md`](https://github.com/project-minigraf/minigraf/blob/main/minigraf-c/README.md) for the full API.
