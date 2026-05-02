@@ -25,8 +25,8 @@ src/
 │   ├── prepared.rs             — PreparedQuery: parse-once/execute-many with named $slot bind slots; BindValue enum (Entity/Val/TxCount/Timestamp/AnyValidTime); prepare_query(), substitute(); 19 unit tests
 │   └── types.rs                — EdnValue (incl. BindSlot), Pattern, DatalogQuery, AsOf (incl. Slot), ValidAt (incl. Slot), WhereClause, BinOp, UnaryOp, Expr (incl. Slot), WindowFunc, Order, WindowSpec, FindSpec::Window; WindowFunc::Udf(String) and UnaryOp::Udf(String) variants for user-defined functions (resolved at runtime)
 └── storage/
-    ├── mod.rs                  — StorageBackend trait, FileHeader v6, CommittedFactReader / CommittedIndexReader traits
-    ├── persistent_facts.rs     — PersistentFactStorage: v6 save/load, CommittedFactLoaderImpl
+    ├── mod.rs                  — StorageBackend trait, FileHeader v7, CommittedFactReader / CommittedIndexReader traits
+    ├── persistent_facts.rs     — PersistentFactStorage: v7 save/load, auto-migration v1–v6→v7, CommittedFactLoaderImpl
     ├── index.rs                — EAVT/AEVT/AVET/VAET key types, FactRef, encode_value
     ├── btree.rs                — legacy paged-blob B+tree (v5 migration only)
     ├── btree_v6.rs             — on-disk B+tree: build_btree, OnDiskIndexReader, MutexStorageBackend
@@ -36,6 +36,16 @@ src/
         ├── file.rs             — FileBackend: single .graph file, cross-platform
         ├── memory.rs           — MemoryBackend: in-memory backend for testing
         └── indexeddb.rs        — browser WASM backend: IndexedDbBackend, page-granular (Phase 8.1a ✅)
+```
+
+### Workspace crates (cross-platform, Phase 8)
+
+```
+minigraf-ffi/src/lib.rs    — UniFFI bindings: MiniGrafDb, MiniGrafError (Android, iOS, Python, Java)
+minigraf-c/src/lib.rs      — C FFI: cdylib + staticlib; minigraf.h via cbindgen
+minigraf-node/src/lib.rs   — Node.js bindings via napi-rs: MiniGrafDb class
+minigraf-wasm/             — wasm-pack output: @minigraf/browser npm package (IndexedDB-backed)
+minigraf-wasi/             — @minigraf/wasi npm package: ESM loader, TypeScript declarations
 ```
 
 ---
@@ -107,14 +117,14 @@ Each index entry is a `FactRef { page_id, slot_index }` — a pointer to the fac
 
 ---
 
-## File Format (v6)
+## File Format (v7)
 
 The `.graph` file is page-based (4KB pages), endian-safe, cross-platform.
 
 ```
-Page 0: FileHeader (80 bytes)
+Page 0: FileHeader (84 bytes)
   bytes  0.. 4   magic "MGRF"
-  bytes  4.. 8   version u32 LE (currently 6)
+  bytes  4.. 8   version u32 LE (currently 7)
   bytes  8..16   page_count u64 LE
   bytes 16..24   node_count u64 LE  (fact count)
   bytes 24..32   last_checkpointed_tx_count u64 LE
@@ -125,7 +135,8 @@ Page 0: FileHeader (80 bytes)
   bytes 64..68   index_checksum u32 LE  (CRC32 of committed fact pages)
   byte  68       fact_page_format u8    (0x02 = packed)
   bytes 69..72   _padding [u8; 3]
-  bytes 72..80   fact_page_count u64 LE  (new in v6)
+  bytes 72..80   fact_page_count u64 LE  (new in v6, retained in v7)
+  bytes 80..84   header_checksum u32 LE  (new in v7 — CRC32 of header bytes 0..80)
 
 Pages 1+: Packed fact data pages (page_type = 0x02)
   12-byte page header:
@@ -146,7 +157,7 @@ Index pages (after fact pages): proper on-disk B+tree nodes (btree_v6.rs)
 
 **Serialisation**: facts use [postcard](https://github.com/jamesmunns/postcard) — lightweight, embedded-focused, endian-safe.
 
-**Migration**: `from_bytes` auto-migrates v1/v2/v3/v4/v5 headers on open. v5 databases migrate to v6 on first checkpoint (old paged-blob indexes are rebuilt as proper B+tree pages).
+**Migration**: `from_bytes` auto-migrates v1/v2/v3/v4/v5/v6 headers on open. v6 databases migrate to v7 on first checkpoint (header_checksum field added).
 
 ---
 
@@ -196,4 +207,5 @@ CRC32-protected entries ensure partial writes (from crashes) are safely discarde
 - Rule registry is independently `Arc<RwLock<RuleRegistry>>`
 - Function registry (`FunctionRegistry`) is `Arc<RwLock<FunctionRegistry>>` — shared between all query executions; built-in aggregates registered at startup; user-defined aggregates and predicates registered via `register_aggregate` / `register_predicate` (Phase 7.7b)
 - Page cache uses read-lock on hits, write-lock only on misses — minimises contention for read-heavy workloads
+- `BrowserDb` (`wasm32-unknown-unknown`) runs single-threaded — all `Arc`/`RwLock`/`Mutex` calls compile as single-threaded stubs under the `browser` feature; no WASM thread support
 - `PreparedQuery` holds `Arc` clones of `FactStorage`, `RuleRegistry`, and `FunctionRegistry` — each `execute()` call re-reads live store state (new facts visible) while the query plan is reused
