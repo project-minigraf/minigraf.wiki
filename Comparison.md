@@ -13,7 +13,8 @@
 | **User-Defined Functions** | ✅ UDF aggregates + predicates (v0.17.0) | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes |
 | **Prepared Statements** | ✅ `$slot` temporal bind tokens (v0.18.0) | ⚠️ Limited | ❌ No | ✅ Yes | ✅ Yes |
 | **Rust** | ✅ Yes | ❌ Clojure | ✅ Yes | ❌ Java | ❌ C |
-| **WASM Ready** | ✅ Phase 8.1a/b complete (v0.20.0) | ❌ No | ⚠️ Limited | ❌ No | ✅ Yes |
+| **WASM Ready** | ✅ v1.0.0 (browser + WASI + mobile + 6 language targets) | ❌ No | ⚠️ Limited | ❌ No | ✅ Yes |
+| **Platform support** | Native, WASM, WASI, Android, iOS, Python, Node.js, Java, C | JVM only | Native, WASM (limited) | JVM only | Native, WASM |
 
 ---
 
