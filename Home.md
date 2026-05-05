@@ -19,7 +19,7 @@ Welcome to the Minigraf wiki. Use the sidebar or the links below to navigate.
 | WASI (Node.js) | [@minigraf/wasi on npm](https://www.npmjs.com/package/@minigraf/wasi) |
 | Node.js | [minigraf on npm](https://www.npmjs.com/package/minigraf) |
 | Python | [minigraf on PyPI](https://pypi.org/project/minigraf) |
-| Java/JVM | [minigraf-jvm on Maven Central](https://central.sonatype.com/artifact/io.github.adityamukho/minigraf-jvm) |
+| Java/JVM | [minigraf-jvm on Maven Central](https://central.sonatype.com/artifact/io.github.project-minigraf/minigraf-jvm) |
 | Android, iOS, C, WASI binary | [GitHub Releases](https://github.com/project-minigraf/minigraf/releases) |
 
 ## Quick links
