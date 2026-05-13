@@ -1,5 +1,194 @@
 # Datalog Reference
 
+Minigraf uses a Datalog dialect with EDN (Extensible Data Notation) syntax.
+The machine-checkable version of this grammar is `tests/grammar/grammar.pest`.
+
+---
+
+## Formal Grammar (EBNF)
+
+The following EBNF specifies the **structural** syntax accepted by the parser.
+Semantic constraints (safety checks, binding rules, compatibility rules) are documented
+separately in the [Semantic Constraints](#semantic-constraints) section below.
+
+```ebnf
+(* ── Top level ────────────────────────────────────────────────────────── *)
+command ::= transact-cmd | retract-cmd | query-cmd | rule-cmd
+
+(* ── Transact / Retract ───────────────────────────────────────────────── *)
+transact-cmd   ::= "(" "transact" (valid-time-map fact-vector | fact-vector) ")"
+retract-cmd    ::= "(" "retract" fact-vector ")"
+fact-vector    ::= "[" fact* "]"
+fact           ::= "[" edn-value+ "]"
+valid-time-map ::= "{" (":valid-from" string | ":valid-to" string)* "}"
+
+(* ── Query ────────────────────────────────────────────────────────────── *)
+query-cmd    ::= "(" "query" query-vector ")"
+query-vector ::= "[" query-section+ "]"
+query-section ::=
+    find-section | where-section | as-of-section |
+    valid-at-section | any-valid-time-section | with-section
+
+find-section           ::= ":find" find-spec+
+where-section          ::= ":where" where-clause+
+as-of-section          ::= ":as-of" (integer | string | bind-slot)
+valid-at-section       ::= ":valid-at" (string | ":any-valid-time" | bind-slot)
+any-valid-time-section ::= ":any-valid-time"
+with-section           ::= ":with" variable+
+
+(* ── Find specs ───────────────────────────────────────────────────────── *)
+find-spec      ::= variable | aggregate-expr | window-expr
+aggregate-expr ::= "(" symbol variable ")"
+window-expr    ::= "(" symbol (variable ":over" | ":over") over-clause ")"
+over-clause    ::= "(" over-option* ")"
+over-option    ::= (":partition-by" | ":order-by") variable | ":desc" | ":asc"
+
+(* ── Where clauses ────────────────────────────────────────────────────── *)
+where-clause ::=
+    pattern-clause | expr-clause | not-clause | not-join-clause |
+    or-clause | or-join-clause | rule-invocation
+
+pattern-clause  ::= "[" edn-value edn-value edn-value "]"
+expr-clause     ::= "[" expr variable? "]"
+not-clause      ::= "(" "not" where-clause+ ")"
+not-join-clause ::= "(" "not-join" join-vars where-clause+ ")"
+or-clause       ::= "(" "or" or-branch+ ")"
+or-join-clause  ::= "(" "or-join" join-vars or-branch+ ")"
+join-vars       ::= "[" variable* "]"
+or-branch       ::= and-branch | where-clause
+and-branch      ::= "(" "and" where-clause+ ")"
+rule-invocation ::= "(" symbol edn-value* ")"
+
+(* ── Expressions ──────────────────────────────────────────────────────── *)
+expr        ::= "(" (unary-op | symbol) expr-arg ")"
+              | "(" binary-op expr-arg expr-arg ")"
+unary-op    ::= "string?" | "integer?" | "float?" | "boolean?" | "nil?"
+binary-op   ::= "<" | ">" | "<=" | ">=" | "=" | "!=" | "+" | "-" | "*" | "/"
+              | "starts-with?" | "ends-with?" | "contains?" | "matches?"
+expr-arg    ::= expr | boolean | nil | integer | float | string
+              | keyword | variable | bind-slot
+
+(* ── Rule ─────────────────────────────────────────────────────────────── *)
+rule-cmd    ::= "(" "rule" rule-vector ")"
+rule-vector ::= "[" rule-head where-clause* "]"
+rule-head   ::= "(" symbol variable* ")"
+
+(* ── EDN values ───────────────────────────────────────────────────────── *)
+edn-value ::= uuid | boolean | nil | float | integer | string | bind-slot
+            | keyword | symbol | list | vector | map
+list      ::= "(" edn-value* ")"
+vector    ::= "[" edn-value* "]"
+map       ::= "{" (edn-value edn-value)* "}"
+
+(* ── Primitives ───────────────────────────────────────────────────────── *)
+keyword   ::= ":" (letter | digit | "/" | "-" | "_")+
+symbol    ::= (letter | "_") (letter | digit | "?" | "_" | "-" | "/")*
+            | "-" (letter | digit | "?" | "_" | "-" | "/")+
+variable  ::= "?" (letter | digit | "?" | "_" | "-" | "/")*
+boolean   ::= "true" | "false"
+nil       ::= "nil"
+integer   ::= "-"? digit+
+float     ::= "-"? digit+ "." digit*
+string    ::= '"' str-char* '"'
+str-char  ::= "\" ("n" | "t" | "r" | '"' | "\") | any-char-except-quote-backslash
+uuid      ::= "#uuid" string
+bind-slot ::= "$" (letter | digit | "_" | "-")+
+
+(* letter = [a-zA-Z], digit = [0-9] *)
+(* Whitespace (space, tab, newline, comma) is ignored between tokens. *)
+```
+
+---
+
+## Semantic Constraints
+
+The following constraints are enforced by the parser **above** the structural grammar layer.
+A syntactically valid input may be rejected for violating one of these rules.
+
+### Not-safety
+
+Every variable referenced in a `(not ...)` body must be bound by an outer clause
+appearing **before** the `not` in the same `:where` or rule body:
+
+```datalog
+;; INVALID — ?banned is not bound before the (not ...)
+(query [:find ?name
+        :where [?e :person/name ?name]
+               (not [?banned :person/role :admin])])   ; ?banned unbound
+
+;; VALID — ?e is bound by the outer pattern
+(query [:find ?name
+        :where [?e :person/name ?name]
+               (not [?e :person/banned true])])
+```
+
+For `not-join`, every variable listed in the **join-vars vector** must be bound by an outer clause.
+Variables that appear only in the `not-join` body but are **not** in the join-vars are
+existentially quantified and do not need prior binding:
+
+```datalog
+;; VALID — ?e is the join var (bound above); ?dept is existential (body-only)
+(not-join [?e]
+  [?e :dept ?dept]
+  [?dept :status :bad])
+```
+
+### Nested not
+
+`(not ...)` cannot appear directly inside another `(not ...)` or `(not-join ...)`.
+`(or ...)` and `(or-join ...)` cannot appear inside `(not ...)` or `(not-join ...)`.
+
+### Expression variable binding
+
+All variables referenced in an expression filter `[(expr)]` must be bound by an **earlier**
+clause in the same `:where` or rule body (forward-pass check):
+
+```datalog
+;; INVALID — ?salary used before it is bound
+(query [:find ?name
+        :where [?e :person/name ?name]
+               [(> ?salary 50000)]          ; ?salary not yet bound
+               [?e :emp/salary ?salary]])
+
+;; VALID — ?salary bound before the filter
+(query [:find ?name
+        :where [?e :person/name ?name]
+               [?e :emp/salary ?salary]
+               [(> ?salary 50000)]])
+```
+
+A binding expression `[(expr) ?out]` adds `?out` to the bound set for subsequent clauses.
+
+### Aggregate and `:with` binding
+
+- Every variable appearing in an aggregate `(count ?x)` must be bound in `:where`.
+- Every variable in `:with` must be bound in `:where`.
+- `:with` requires at least one aggregate in `:find`.
+
+### Window function compatibility
+
+| Function | Requires `:over` | Allowed without `:over` |
+|----------|-----------------|------------------------|
+| `avg`, `rank`, `row-number` | Yes | No |
+| `count-distinct`, `sum-distinct` | No | Yes (not window-compatible) |
+| `count`, `sum`, `min`, `max` | Optional | Yes |
+| UDF names | Optional | Yes (runtime-resolved) |
+
+### UUID and timestamp validation
+
+- `#uuid "..."` — the string must be a valid RFC 4122 UUID (e.g. `"550e8400-e29b-41d4-a716-446655440000"`).
+- `:as-of "..."`, `:valid-at "..."`, `:valid-from "..."`, `:valid-to "..."` — the string must be a
+  parseable ISO 8601 UTC timestamp (e.g. `"2024-01-15T10:00:00Z"`).
+- `:as-of N` — the integer counter must be non-negative.
+
+### Bind slots in attribute position
+
+`$slot` is not permitted in the **attribute** position of a pattern when the query is
+used with `db.prepare()`. The query optimizer selects an index based on the attribute at
+prepare time and cannot handle a parameterised attribute.
+
+---
+
 Minigraf uses a Datalog dialect with EDN (Extensible Data Notation) syntax, inspired by Datomic and XTDB.
 
 ## Commands
