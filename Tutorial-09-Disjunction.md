@@ -260,9 +260,11 @@ The reason is the same as for `not-join`: the engine needs to evaluate the outer
        (or [?order :order/status :placed]
            [?order :order/status :processing]
            [?order :order/status :shipped])])
+```
 
 With that rule in place, find all customers who have at least one active order:
 
+```clojure
 (query [:find ?customer-name
         :where [?customer :customer/name ?customer-name]
                (active-order ?customer ?order)])
