@@ -862,7 +862,7 @@ All operations within a `WriteTransaction` are atomic. On rollback or drop witho
 
 ## REPL Commands
 
-Run `cargo run` to start the interactive REPL.
+Run `cargo run --bin minigraf` to start the interactive REPL.
 
 ```
 minigraf> (transact [[:alice :person/name "Alice"]])

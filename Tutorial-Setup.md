@@ -39,7 +39,7 @@ cargo build
 ## Start the REPL
 
 ```bash
-cargo run
+cargo run --bin minigraf
 ```
 
 This drops you into an interactive session. Type Datalog commands at the prompt. To exit, press `Ctrl-D` or type `EXIT`.
@@ -49,7 +49,7 @@ This drops you into an interactive session. Type Datalog commands at the prompt.
 All tutorial sections share a common starting dataset. Load it once before working through any section:
 
 ```bash
-cargo run < demos/tutorial_corestore_setup.txt
+cargo run --bin minigraf < demos/tutorial_corestore_setup.txt
 ```
 
 This runs 3 transactions (tx_count 1–3): product catalogue, customer records, and initial orders. Every tutorial page assumes these facts are present and references them by name.
