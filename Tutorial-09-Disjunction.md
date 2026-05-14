@@ -6,7 +6,7 @@
 
 ## Scenario
 
-Corestore's delivery tracking page needs a list of all orders that are either `:shipped` or `:out-for-delivery`. A product search page needs to show items from either the Audio or Mobile categories. Clara's refund request covers items from two separate orders — and finding them requires branching on which order an item belongs to. All three of these questions share the same shape: match rows that satisfy *any one of several alternatives*. That is what disjunction (`or` and `or-join`) is for.
+Corestore's delivery tracking page needs a list of all orders that are either `:shipped` or `:delivered`. A product search page needs to show items from either the Audio or Mobile categories. Clara's refund request covers items from two separate orders — and finding them requires branching on which order an item belongs to. All three of these questions share the same shape: match rows that satisfy *any one of several alternatives*. That is what disjunction (`or` and `or-join`) is for.
 
 ---
 
@@ -219,6 +219,33 @@ When branches navigate through different intermediate entities, each branch's na
 ```
 
 `?shipped-order` and `?cancelled-order` are private to their respective branches — they do not appear in the `[?item]` join-var list and do not need to match across branches. Only `?item` is propagated to the outer query. Branch one finds items whose order has status `:shipped` (clara-order-1); branch two finds items whose order has status `:cancelled` (clara-order-2). The same four items result.
+
+---
+
+## `or-join` safety rule — join vars must be pre-bound
+
+Every variable listed in `[join-vars]` must already be bound by clauses that appear **before** the `or-join` in the `:where` clause. You cannot introduce a join variable for the first time inside an `or-join` branch.
+
+```clojure
+; ERROR — ?item is not bound before the or-join
+(query [:find ?product-name
+        :where [?p :product/name ?product-name]
+               (or-join [?item]
+                 [?item :order-item/order :clara-order-1]
+                 [?item :order-item/order :clara-order-2])
+               [?item :order-item/product ?p]])
+; → Error: or-join join variable ?item is not bound before the or-join clause
+
+; OK — ?item is bound by a preceding clause
+(query [:find ?product-name
+        :where [?item :order-item/product ?p]
+               [?p :product/name ?product-name]
+               (or-join [?item]
+                 [?item :order-item/order :clara-order-1]
+                 [?item :order-item/order :clara-order-2])])
+```
+
+The reason is the same as for `not-join`: the engine needs to evaluate the outer binding before it can enumerate candidates for the existential branches. If a join variable is not yet bound, there is nothing to match inside the branches.
 
 ---
 
