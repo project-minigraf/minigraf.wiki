@@ -20,10 +20,14 @@ There are no schemas or table definitions — facts can be added freely, and ent
 The tutorial uses a shared base dataset: three transactions that load the category hierarchy, eight products, and three customers. Load it with:
 
 ```bash
-cargo run --bin minigraf < demos/tutorial_corestore_setup.txt
+cargo run --bin minigraf -- --file corestore.graph < demos/tutorial_corestore_setup.txt
 ```
 
-This runs transactions 1–3. All subsequent examples assume you are continuing in the same session (piping additional commands into the same process), or re-loading the dataset at the top of a fresh session.
+This writes transactions 1–3 to `corestore.graph`. All subsequent examples assume you open that file each session:
+
+```bash
+cargo run --bin minigraf -- --file corestore.graph
+```
 
 ## Querying the catalog
 
