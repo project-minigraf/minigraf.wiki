@@ -42,7 +42,7 @@ cargo build
 cargo run
 ```
 
-This drops you into an interactive session. Type Datalog commands at the prompt. To exit, press `Ctrl-D` or type `:quit`.
+This drops you into an interactive session. Type Datalog commands at the prompt. To exit, press `Ctrl-D` or type `EXIT`.
 
 ## Load the Corestore dataset
 
