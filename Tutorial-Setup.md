@@ -1,6 +1,6 @@
 # Corestore Tutorial — Setup
 
-This tutorial series walks through Minigraf's Datalog query language from the ground up — basic facts and queries, bi-temporal operators (`:as-of`, `:valid-at`), recursive rules, negation, aggregates, expression clauses, prepared queries, disjunction, user-defined functions, and multi-seller marketplace queries. Every section builds on a shared dataset drawn from the Corestore storyline, so you see each feature in context rather than in isolation.
+This tutorial series walks through Minigraf's Datalog query language from the ground up — basic facts and queries, bi-temporal operators (`:as-of`, `:valid-at`), recursive rules, negation, aggregates, expression clauses, prepared queries, disjunction, and user-defined functions in the backdrop of a fictitious, multi-seller online marketplace. Every section builds on a shared dataset drawn from the Corestore storyline, so you see each feature in context rather than in isolation.
 
 ## Meet Corestore
 
