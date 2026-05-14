@@ -92,7 +92,7 @@ All branches of an `or` must introduce the **same set of new variable names**. A
 
 ; OK — both branches introduce the same new variable ?s
 (or [?order :order/status ?s]
-    [?order :order/status ?s])
+    [?order :order/carrier ?s])
 
 ; OK — no new variables introduced; ?order is already bound
 (or [?order :order/status :shipped]
@@ -187,7 +187,7 @@ Clara's refund covers items from both `:clara-order-1` and `:clara-order-2`. The
 4 result(s) found.
 ```
 
-`[?item]` in `or-join` declares that only `?item` is shared with the outer query. Each branch checks a specific order entity by literal — no additional join variables are needed. Clara's order-1 contributes the headphones, monitor, and cable; order-2 contributes the keyboard.
+`[?item]` in `or-join` declares that only `?item` is shared with the outer query. Each branch checks a specific order entity by literal — no additional join variables are needed. Clara's order-1 contributes the headphones (NoiseCancel Pro), monitor, and cable; order-2 contributes the keyboard.
 
 ---
 
@@ -245,7 +245,7 @@ Every variable listed in `[join-vars]` must already be bound by clauses that app
                  [?item :order-item/order :clara-order-2])])
 ```
 
-The reason is the same as for `not-join`: the engine needs to evaluate the outer binding before it can enumerate candidates for the existential branches. If a join variable is not yet bound, there is nothing to match inside the branches.
+The reason is the same as for `not-join`: the engine needs to evaluate the outer binding before it can enumerate candidates for the existential branches. If a join variable is not yet bound, there is nothing to match inside the branches. Note that the fix above is purely a clause reordering — moving `[?item :order-item/product ?p]` before the `or-join` is the only change required.
 
 ---
 
@@ -260,6 +260,8 @@ The reason is the same as for `not-join`: the engine needs to evaluate the outer
        (or [?order :order/status :placed]
            [?order :order/status :processing]
            [?order :order/status :shipped])])
+
+With that rule in place, find all customers who have at least one active order:
 
 (query [:find ?customer-name
         :where [?customer :customer/name ?customer-name]
