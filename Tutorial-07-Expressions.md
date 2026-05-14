@@ -31,9 +31,10 @@ Both forms share one hard rule: every `?variable` that appears inside the expres
 Two short transacts add fields needed for the examples in this section.
 
 ```datalog
-; tx 18: add qty and unit price to Ben's laptop line item
+; tx 18: add unit price to Ben's laptop line item
+; (:order-item/qty 1 was already asserted in tx 6 — asserting it again would
+;  create a second fact with a different valid-from, causing duplicate query rows)
 (transact [
-  [:ben-order-1-item-1 :order-item/qty   1]
   [:ben-order-1-item-1 :order-item/price 1299]
 ])
 
