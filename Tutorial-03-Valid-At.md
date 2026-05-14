@@ -163,23 +163,22 @@ Note that the retracted $1,099 fact does **not** appear, even with `:any-valid-t
 
 ---
 
-## Per-fact valid time — the 5-element form
+## Per-fact valid time — the 4-element map form
 
-The `{:valid-from :valid-to}` map applies the same valid window to every fact in the transact vector. When different facts in the same `transact` need different valid windows, use the 5-element tuple form instead:
+The `{:valid-from :valid-to}` map at the transaction level applies the same valid window to every fact in the vector. When different facts in the same `transact` need different valid windows, attach a per-fact map as the fourth element of the tuple:
 
 ```datalog
 ; Equivalent to: (transact {:valid-from "2026-01-01" :valid-to "2026-02-28"}
 ;                           [[:laptop-pro :product/sale-price 1049]])
-(transact [[:laptop-pro :product/sale-price 1049 "2026-01-01" "2026-02-28"]])
-;                                                 ↑ valid-from  ↑ valid-to
+(transact [[:laptop-pro :product/sale-price 1049 {:valid-from "2026-01-01" :valid-to "2026-02-28"}]])
 ```
 
-The two extra elements — `valid-from` and `valid-to` — are appended after the value. This form lets you mix valid windows within a single `transact`:
+This form lets you mix valid windows within a single `transact`:
 
 ```datalog
 (transact [
-  [:laptop-pro :product/sale-price 1049 "2026-01-01" "2026-02-28"]
-  [:laptop-pro :product/sale-price 1149 "2026-05-20" "2026-06-30"]
+  [:laptop-pro :product/sale-price 1049 {:valid-from "2026-01-01" :valid-to "2026-02-28"}]
+  [:laptop-pro :product/sale-price 1149 {:valid-from "2026-05-20" :valid-to "2026-06-30"}]
 ])
 ```
 
