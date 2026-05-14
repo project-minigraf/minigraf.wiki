@@ -47,6 +47,8 @@ The section uses a fresh in-memory database (no cumulative state needed from pri
 
 A **predicate UDF** is a single-argument Rust closure that returns a `bool`. Register it with `Minigraf::register_predicate`:
 
+*All Rust snippets in this section are written in the context of a `fn main() -> anyhow::Result<()>` function. The `?` operator requires a `Result`-returning context.*
+
 ```rust
 pub fn register_predicate(
     &self,
@@ -175,16 +177,28 @@ The query groups by `?name`. For Alice, the group contains two rows with flags `
 
 ## UDF aggregates in window clauses
 
-A custom aggregate also works in an `:over` window clause, allowing per-row annotation without collapsing groups:
+A custom aggregate also works in an `:over` window clause, allowing per-row annotation without collapsing groups. The `:over` clause requires both `:partition-by` and `:order-by`:
 
 ```clojure
-(query [:find ?order (delivery-score ?flag :over (:partition-by ?customer))
+(query [:find ?order (delivery-score ?flag :over (:partition-by ?customer :order-by ?order))
         :where [?customer :customer/name ?name]
                [?order :order/customer ?customer]
                [?order :order/on-time-flag ?flag]])
 ```
 
-This annotates each order row with the delivery score of the customer it belongs to. The `:partition-by ?customer` groups rows by customer entity before applying the aggregate, so each order row receives the fraction computed across all orders for that same customer.
+```
+?order     (delivery-score ?flag :over ...)
+--------------------------------------------
+<uuid>      1.0
+<uuid>      0.5
+<uuid>      1.0
+
+3 result(s) found.
+```
+
+This annotates each order row with a running delivery score within its customer partition. The `:partition-by ?customer` groups rows by customer entity; `:order-by ?order` determines the accumulation order within each partition. Each row receives the fraction computed so far over orders processed up to and including that row for the same customer. (Entity identifiers are UUID-based and vary between runs; the score values are deterministic.)
+
+Note: the `:order-by` key is required in every `:over` clause — omitting it results in a runtime error.
 
 Window UDFs follow the same `:over` syntax as built-in window functions — see [Section 6](Tutorial-06-Aggregates) for the full window function reference.
 
@@ -214,7 +228,7 @@ db.register_predicate("valid-promo?", |v| {
 })?;
 
 // Now execution succeeds
-let results = prepared.execute(&db, &[])?;
+let results = prepared.execute(&[])?;
 ```
 
 ---
@@ -259,7 +273,21 @@ Query: on-time delivery score per customer
 "Ben"     1.0
 
 2 result(s) found.
+
+=== UDF aggregate in a window clause ===
+
+Query: annotate each order with its customer delivery score
+
+?order     (delivery-score ?flag :over ...)
+--------------------------------------------
+<uuid>      1.0
+<uuid>      0.5
+<uuid>      1.0
+
+3 result(s) found.
 ```
+
+Order entity IDs are UUID-based and vary between runs. The three score values (1.0, 0.5, 1.0) are deterministic: Alice's two orders produce running scores within her partition, and Ben's single order scores 1.0.
 
 ---
 
@@ -269,6 +297,7 @@ Query: on-time delivery score per customer
 |---|---|
 | `register_predicate(name, f)` | Register a single-argument `&Value -> bool` filter. Use in `:where` as `[(name? ?var)]`. |
 | `register_aggregate(name, init, step, finalise)` | Register a typed aggregate state machine. Use in `:find` as `(name ?var)` or in `:over` window clauses. |
+| UDF aggregate in `:over` window | `(name ?var :over (:partition-by ?p))` — annotates each row with the UDF result computed over its partition, without collapsing rows. |
 | Accumulator type `Acc` | Any `Send + 'static` type. Closures receive typed `&mut Acc` / `&Acc` — no manual downcasting needed. |
 | `finalise(_n: usize)` | The `usize` argument is the row count for the group. Useful for averages or thresholds. |
 | Runtime resolution | UDF names are resolved at execution time, not at parse time. A missing UDF name produces an execution error, not a parse error. |
