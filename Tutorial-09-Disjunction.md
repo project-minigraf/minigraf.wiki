@@ -253,6 +253,8 @@ The reason is the same as for `not-join`: the engine needs to evaluate the outer
 
 `or` and `or-join` may appear inside a rule body, exactly as they do inside a `:where` clause.
 
+> **Session note:** Rules are not persisted to the `.graph` file. If you start a new REPL session, re-define `active-order` before running any query that uses it.
+
 ```datalog
 ; Define "active" as: placed, processing, or shipped
 (rule [(active-order ?customer ?order)
