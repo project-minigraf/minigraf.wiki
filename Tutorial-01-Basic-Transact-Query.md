@@ -15,20 +15,6 @@ Every piece of data in Minigraf is an **EAV triple**: an entity, an attribute, a
 
 There are no schemas or table definitions — facts can be added freely, and entities can carry any combination of attributes.
 
-## Setting up — load the base dataset
-
-The tutorial uses a shared base dataset: three transactions that load the category hierarchy, eight products, and three customers. Load it with:
-
-```bash
-cargo run --bin minigraf -- --file corestore.graph < demos/tutorial_corestore_setup.txt
-```
-
-This writes transactions 1–3 to `corestore.graph`. All subsequent examples assume you open that file each session:
-
-```bash
-cargo run --bin minigraf -- --file corestore.graph
-```
-
 ## Querying the catalog
 
 With the base data loaded, query all products and their prices:
