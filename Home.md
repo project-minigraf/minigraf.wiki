@@ -2,6 +2,24 @@
 
 Welcome to the Minigraf wiki. Use the sidebar or the links below to navigate.
 
+## Tutorials
+
+A step-by-step introduction to Minigraf's Datalog dialect, driven by a real-world
+e-commerce storyline. Each section builds on the last.
+
+- [Setup — Install Minigraf and load the Corestore dataset](Tutorial-Setup)
+- [1. Basic transact + query](Tutorial-01-Basic-Transact-Query)
+- [2. `:as-of` — time travel by transaction time](Tutorial-02-As-Of)
+- [3. `:valid-at` and `:any-valid-time` — time travel by valid time](Tutorial-03-Valid-At)
+- [4. Recursive rules](Tutorial-04-Recursive-Rules)
+- [5. Negation — `not` and `not-join`](Tutorial-05-Negation)
+- [6. Aggregates, `:with`, and window functions](Tutorial-06-Aggregates)
+- [7. Expression clauses and predicates](Tutorial-07-Expressions)
+- [8. Prepared queries with bind slots](Tutorial-08-Prepared-Queries)
+- [9. Disjunction — `or` and `or-join`](Tutorial-09-Disjunction)
+- [10. User-defined functions](Tutorial-10-UDFs)
+- [11. Marketplace — multi-seller queries](Tutorial-11-Marketplace)
+
 ## Pages
 
 - **[Datalog Reference](Datalog-Reference)** — Complete syntax reference: facts, queries, recursive rules, bi-temporal operators, value types, and the EDN command syntax

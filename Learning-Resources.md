@@ -1,6 +1,14 @@
 # Learning Resources
 
-## Datalog
+## Minigraf Datalog Tutorial
+
+- [Tutorial Series](Tutorial-Setup) — a hands-on, eleven-section walkthrough of Minigraf's
+  Datalog dialect, driven by an e-commerce storyline (Corestore). Covers every language
+  feature from basic transact/query through recursive rules, bi-temporal queries, negation,
+  aggregation, window functions, prepared queries, disjunction, UDFs, and marketplace
+  multi-entity scenarios.
+
+## Datalog — Further Reading
 
 - [Learn Datalog Today](http://www.learndatalogtoday.org/) — interactive tutorial, browser-based exercises
 - [Datomic Query Tutorial](https://docs.datomic.com/query/query-tutorial.html) — Datomic's Datalog dialect; most concepts transfer directly to Minigraf
