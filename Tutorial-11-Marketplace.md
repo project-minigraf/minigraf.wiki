@@ -16,7 +16,7 @@ This final section shows that all the concepts from Sections 1–10 — pattern 
 
 Load these two transactions on top of the cumulative state from Section 10 (tx_count = 21 entering this section):
 
-```clojure
+```datalog
 ; tx 22: Seller entities
 (transact [
   [:corestore-direct :seller/name "Corestore Direct"]
@@ -47,7 +47,7 @@ Two seller entities are asserted in tx 22. Corestore Direct commits to a 3-day S
 
 **Query 1 — Orders with seller SLA > 5 days:**
 
-```clojure
+```datalog
 (query [:find ?customer-name ?seller-name ?sla
         :where [?order :order/customer ?customer]
                [?customer :customer/name ?customer-name]
@@ -77,7 +77,7 @@ Repeating the four-way join in every query that needs customer–seller pairs is
 
 **Query 2 — Customer–seller rule:**
 
-```clojure
+```datalog
 (rule [(customer-of-seller ?customer ?seller)
        [?order :order/customer ?customer]
        [?order :order/seller ?seller]])
@@ -108,7 +108,7 @@ Bi-temporal operators apply to every fact in the store regardless of entity type
 
 **Query 3 — What was recorded about Clara's TechSource order?**
 
-```clojure
+```datalog
 (query [:find ?promise
         :as-of 23
         :where [:clara-order-3 :order/delivery-promise ?promise]])
@@ -134,7 +134,7 @@ Rules compose with marketplace entities exactly as they do with any other entiti
 
 **Query — marketplace products under Electronics ancestry:**
 
-```clojure
+```datalog
 ; Re-define the subcategory rule (same as Section 4)
 (rule [(subcategory ?parent ?child)
        [?child :category/parent ?parent]])
@@ -175,7 +175,7 @@ Neither seller has delivered an order yet. Negation makes this queryable directl
 
 **Query 4 — Sellers with no delivered orders:**
 
-```clojure
+```datalog
 (query [:find ?seller-name
         :where [?seller :seller/name ?seller-name]
                (not-join [?seller]
@@ -204,7 +204,7 @@ The final query combines every major concept from the tutorial series in one exp
 
 **Query 5 — Items ordered via high-SLA sellers, with prices:**
 
-```clojure
+```datalog
 (query [:find ?customer-name ?seller-name ?product-name ?price ?sla
         :where [?order :order/customer ?customer]
                [?customer :customer/name ?customer-name]

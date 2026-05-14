@@ -17,7 +17,7 @@ Alice opens the Electronics page and wants to see everything in that section —
 
 No new `transact` calls are needed — all data is in the base dataset.
 
-```clojure
+```datalog
 ; Only direct children of Electronics
 (query [:find ?category-name
         :where [?cat :category/parent :cat-electronics]
@@ -43,7 +43,7 @@ Only the four direct children are returned. Headphones and Noise-Cancelling are 
 
 A `rule` defines a named relation. When two (or more) rules share the same head name, their bodies are union-ed together — any row that satisfies at least one body is included. This is how you express base cases and recursive cases:
 
-```clojure
+```datalog
 ; Base case: a category is a subcategory of its direct parent
 (rule [(subcategory ?ancestor ?descendant)
        [?descendant :category/parent ?ancestor]])
@@ -62,7 +62,7 @@ Rules are invoked in `:where` clauses exactly like fact patterns, using parenthe
 
 ## All categories under Electronics (any depth)
 
-```clojure
+```datalog
 (query [:find ?category-name
         :where (subcategory :cat-electronics ?cat)
                [?cat :category/name ?category-name]])
@@ -87,7 +87,7 @@ All six descendants are found regardless of depth. Headphones (two hops away) an
 
 ## All products under Electronics (via category)
 
-```clojure
+```datalog
 (query [:find ?product-name ?category-name
         :where (subcategory :cat-electronics ?cat)
                [?p :product/category ?cat]
@@ -117,7 +117,7 @@ All six descendants are found regardless of depth. Headphones (two hops away) an
 
 The same rule works at any level of the tree. To find only products under Audio:
 
-```clojure
+```datalog
 (query [:find ?product-name
         :where (subcategory :cat-audio ?cat)
                [?p :product/category ?cat]

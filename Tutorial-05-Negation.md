@@ -14,7 +14,7 @@ Clara places a large order for three items: NoiseCancel Pro headphones, a ClearV
 
 **Cumulative state at the start of this section:** tx_count = 12.
 
-```clojure
+```datalog
 ; tx 13: Clara places her order — three items
 (transact [
   [:clara-order-1        :order/customer          :clara]
@@ -50,7 +50,7 @@ After tx 14, `tx_count` = 14. Items 1 and 2 have an `:order-item/shipped true` f
 
 Here every item in Clara's order is found first (`?item` and `?p` are bound), and then `not` filters out any item that has an `:order-item/shipped true` fact:
 
-```clojure
+```datalog
 (query [:find ?product-name
         :where [?item :order-item/order   :clara-order-1]
                [?item :order-item/product ?p]
@@ -74,7 +74,7 @@ Here every item in Clara's order is found first (`?item` and `?p` are bound), an
 
 To find products that no customer has ordered at any time, you need a variable that is introduced *only* inside the `not` body — the order-item entity `?item` does not exist in the outer scope. This is an **existential variable** and requires `not-join`.
 
-```clojure
+```datalog
 (query [:find ?name
         :where [?p   :product/name ?name]
                (not-join [?p]
@@ -101,7 +101,7 @@ BudgetBook 14, Compact Keyboard, and PhoneX 11 have no order-item facts. The oth
 
 The customer success team wants to identify customers who have never had a `:delivered` order. The query needs an inner variable `?order` to join `:order/customer` and `:order/status` — again an existential variable requiring `not-join`:
 
-```clojure
+```datalog
 (query [:find ?name
         :where [?customer :customer/name ?name]
                (not-join [?customer]
@@ -139,7 +139,7 @@ Use `not` when every variable in the body is already bound. Use `not-join` when 
 
 If you tried to write the "customers with no delivery" query using `not` instead of `not-join`, the parser would reject it:
 
-```clojure
+```datalog
 ; PARSE ERROR — ?order is not pre-bound by any outer clause
 (query [:find ?name
         :where [?customer :customer/name ?name]
@@ -155,7 +155,7 @@ If you tried to write the "customers with no delivery" query using `not` instead
 
 `not` can contain multiple clauses as long as every variable in every clause is pre-bound. Here both `?item` and `?p` are bound by the outer clauses before `not` is evaluated:
 
-```clojure
+```datalog
 ; Items in Clara's order that haven't shipped AND cost less than $50
 (query [:find ?product-name ?price
         :where [?item :order-item/order   :clara-order-1]

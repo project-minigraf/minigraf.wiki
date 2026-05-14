@@ -21,7 +21,7 @@ Every `transact` or `retract` command increments an internal counter called `tx_
 
 ## tx 6: Ben places his order
 
-```clojure
+```datalog
 (transact [
   [:ben-order-1        :order/customer :ben]
   [:ben-order-1        :order/status :placed]
@@ -42,7 +42,7 @@ The `:order-item/price-at-purchase` attribute records the price Ben saw at check
 
 To update a value in Minigraf you retract the old fact and assert the new one. A bare `transact` without a preceding `retract` would add a second price fact alongside the first — the product would then have two prices simultaneously.
 
-```clojure
+```datalog
 ; tx 7: remove the old price
 (retract [[:laptop-pro :product/price 1299]])
 
@@ -58,7 +58,7 @@ After tx 8, `:laptop-pro` has exactly one active price fact: $1,259.
 
 Without `:as-of`, a query sees all net-asserted facts — the current database state.
 
-```clojure
+```datalog
 (query [:find ?price
         :where [:laptop-pro :product/price ?price]])
 ```
@@ -75,7 +75,7 @@ The old $1,299 fact was retracted at tx 7, so it no longer appears.
 
 ## Query: price as of tx 6
 
-```clojure
+```datalog
 (query [:find ?price
         :as-of 6
         :where [:laptop-pro :product/price ?price]])
@@ -111,7 +111,7 @@ tx 8  :laptop-pro :product/price 1259  (asserted)
 
 If the value of N exceeds the highest tx_count in the database, `:as-of N` returns the current state — there is simply no later data to filter out.
 
-```clojure
+```datalog
 ; :as-of beyond the latest tx returns the current state
 (query [:find ?price
         :as-of 999
@@ -130,7 +130,7 @@ If the value of N exceeds the highest tx_count in the database, `:as-of N` retur
 
 Even without `:as-of`, the value Ben locked in at order time is always accessible through the order item itself:
 
-```clojure
+```datalog
 (query [:find ?recorded-price
         :where [:ben-order-1-item-1 :order-item/price-at-purchase ?recorded-price]])
 ```

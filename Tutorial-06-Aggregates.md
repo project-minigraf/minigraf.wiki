@@ -16,7 +16,7 @@ This section also covers `:with`, a clause that controls grouping granularity an
 
 **Cumulative state at the start of this section:** tx_count = 14.
 
-```clojure
+```datalog
 ; tx 15: Alice's second order — two identical USB-C cables
 (transact [
   [:alice-order-2        :order/customer :alice]
@@ -77,7 +77,7 @@ All aggregates silently skip `null` values. `count` and `count-distinct` return 
 
 This query finds total spend by grouping on `?customer-name` — all order items for the same customer collapse into one group:
 
-```clojure
+```datalog
 (query [:find ?customer-name (sum ?price)
         :where [?customer :customer/name ?customer-name]
                [?order :order/customer ?customer]
@@ -100,7 +100,7 @@ Clara's $717: NoiseCancel Pro ($249) + ClearView 27" Monitor ($449) + USB-C Cabl
 
 Ben does not appear because his order uses `:order-item/price-at-purchase`, not `:order-item/price`. To include Ben you would join on `:order-item/price-at-purchase` instead:
 
-```clojure
+```datalog
 (query [:find ?customer-name (sum ?price)
         :with ?item
         :where [?customer :customer/name ?customer-name]
@@ -125,7 +125,7 @@ Ben does not appear because his order uses `:order-item/price-at-purchase`, not 
 
 Consider the total spend query for Alice's order 2, which contains two USB-C cables at $19 each:
 
-```clojure
+```datalog
 ; Groups by (?name, ?price) — both cables share the same name and price,
 ; so they collapse into one group. sum adds both contributions: 19 + 19 = 38.
 (query [:find ?name (sum ?price)
@@ -147,7 +147,7 @@ One row, total $38 — both cables are summed into the single `("USB-C Cable 2m"
 
 Now add `:with ?item`:
 
-```clojure
+```datalog
 ; Groups by (?name, ?price, ?item) — each item entity is its own group.
 ; sum within each group = 19 per group.
 (query [:find ?name (sum ?price)
@@ -177,7 +177,7 @@ Two rows, $19 each — one per line-item entity. `?item` is the hidden key that 
 
 `min` and `max` work over any group the same way `sum` does:
 
-```clojure
+```datalog
 (query [:find ?category-name (min ?price)
         :where [?p :product/price ?price]
                [?p :product/category ?cat]
@@ -202,7 +202,7 @@ Note: `monitor-27` is assigned `:cat-electronics` directly (it is not in a leaf 
 
 ### Count products per category
 
-```clojure
+```datalog
 (query [:find ?category-name (count ?p)
         :where [?p :product/category ?cat]
                [?cat :category/name ?category-name]])
@@ -240,7 +240,7 @@ Window functions appear in `:find` using an `:over` clause that specifies the wi
 
 ### Rank products by price within category
 
-```clojure
+```datalog
 (query [:find ?category-name ?product-name ?price
               (rank :over (:partition-by ?cat :order-by ?price :desc))
         :where [?p :product/name ?product-name]
@@ -268,7 +268,7 @@ All 8 products are present — no rows were removed. Within each category, rank 
 
 ### Row number over all products by price ascending
 
-```clojure
+```datalog
 (query [:find ?product-name ?price (row-number :over (:order-by ?price))
         :where [?p :product/name ?product-name]
                [?p :product/price ?price]])
@@ -293,7 +293,7 @@ All 8 rows with sequential position numbers 1–8 in ascending price order. No `
 
 ### Running cumulative sum of prices
 
-```clojure
+```datalog
 (query [:find ?product-name ?price (sum ?price :over (:order-by ?price))
         :where [?p :product/name ?product-name]
                [?p :product/price ?price]])

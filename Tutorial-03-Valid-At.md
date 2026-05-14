@@ -21,7 +21,7 @@ Corestore runs a winter sale on the LaptopPro 15 from January 1 through February
 **Cumulative state at the start of this section:** tx_count = 8
 (tx 1: categories, tx 2: products, tx 3: customers, tx 4: Alice's order, tx 5: Alice's USB cable retract, tx 6: Ben's order, tx 7: retract old price, tx 8: new price $1,259)
 
-```clojure
+```datalog
 ; tx 9: Winter sale price — valid Jan 1 through Feb 28
 (transact {:valid-from "2026-01-01" :valid-to "2026-02-28"}
           [[:laptop-pro :product/sale-price 1099]])
@@ -39,7 +39,7 @@ After tx 10, the database has two sale-price facts for `:laptop-pro`: one coveri
 
 ## Correcting the error (tx 11 + tx 12)
 
-```clojure
+```datalog
 ; tx 11: Retract the wrong winter sale price
 (retract [[:laptop-pro :product/sale-price 1099]])
 
@@ -54,7 +54,7 @@ The corrected fact has a new `tx_count` (12) but the same `valid-from`/`valid-to
 
 ## Query: what was the sale price on January 15?
 
-```clojure
+```datalog
 (query [:find ?price
         :valid-at "2026-01-15"
         :where [:laptop-pro :product/sale-price ?price]])
@@ -76,7 +76,7 @@ The corrected fact has a new `tx_count` (12) but the same `valid-from`/`valid-to
 
 Without any temporal filter, a query sees all net-asserted facts evaluated against the current date.
 
-```clojure
+```datalog
 (query [:find ?price
         :where [:laptop-pro :product/sale-price ?price]])
 ```
@@ -93,7 +93,7 @@ Today is May 13, 2026. The winter sale ended February 28 and the spring sale sta
 
 Both time axes can be combined in a single query. This answers the most precise possible question: "what did the system *record* (as of tx N), about what was *true* (on that date)?"
 
-```clojure
+```datalog
 ; What did the system record about Jan 15, as of tx 9 — before the correction?
 (query [:find ?price
         :as-of 9
@@ -111,7 +111,7 @@ Both time axes can be combined in a single query. This answers the most precise 
 
 At tx 9, the erroneous $1,099 fact exists and its valid window covers January 15. The retraction at tx 11 has not happened yet from this vantage point. This is what the system was telling customers before the mistake was caught.
 
-```clojure
+```datalog
 ; What does the system now record about Jan 15 — after the correction at tx 12?
 (query [:find ?price
         :as-of 12
@@ -142,7 +142,7 @@ Each cell answers a distinct question. The upper-left cell is what the system be
 
 ## `:any-valid-time` — the full audit trail
 
-```clojure
+```datalog
 (query [:find ?price
         :any-valid-time
         :where [:laptop-pro :product/sale-price ?price]])
@@ -167,7 +167,7 @@ Note that the retracted $1,099 fact does **not** appear, even with `:any-valid-t
 
 The `{:valid-from :valid-to}` map applies the same valid window to every fact in the transact vector. When different facts in the same `transact` need different valid windows, use the 5-element tuple form instead:
 
-```clojure
+```datalog
 ; Equivalent to: (transact {:valid-from "2026-01-01" :valid-to "2026-02-28"}
 ;                           [[:laptop-pro :product/sale-price 1049]])
 (transact [[:laptop-pro :product/sale-price 1049 "2026-01-01" "2026-02-28"]])
@@ -176,7 +176,7 @@ The `{:valid-from :valid-to}` map applies the same valid window to every fact in
 
 The two extra elements — `valid-from` and `valid-to` — are appended after the value. This form lets you mix valid windows within a single `transact`:
 
-```clojure
+```datalog
 (transact [
   [:laptop-pro :product/sale-price 1049 "2026-01-01" "2026-02-28"]
   [:laptop-pro :product/sale-price 1149 "2026-05-20" "2026-06-30"]

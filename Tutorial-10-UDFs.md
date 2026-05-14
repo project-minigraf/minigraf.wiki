@@ -18,7 +18,7 @@ UDFs cannot be registered from the REPL; they are a library API feature. The com
 
 The section uses a fresh in-memory database (no cumulative state needed from prior sections). Load the seed data:
 
-```clojure
+```datalog
 ; Promo codes — one valid Corestore code, two that fail the rule
 (transact [
   [:promo-1 :promo/code "CORESTORE-SUMMER2026"]
@@ -82,7 +82,7 @@ The name `valid-promo?` follows the Lisp `?`-suffix convention for predicates. T
 
 A registered predicate appears as a single-argument expression inside a vector:
 
-```clojure
+```datalog
 (query [:find ?code
         :where [?p :promo/code ?code]
                [(valid-promo? ?code)]])
@@ -155,7 +155,7 @@ The accumulator is a plain Rust tuple — no trait objects or `Any` downcasting 
 
 Use a registered aggregate in `:find` exactly like any built-in aggregate:
 
-```clojure
+```datalog
 (query [:find ?name (delivery-score ?flag)
         :where [?customer :customer/name ?name]
                [?order :order/customer ?customer]
@@ -179,7 +179,7 @@ The query groups by `?name`. For Alice, the group contains two rows with flags `
 
 A custom aggregate also works in an `:over` window clause, allowing per-row annotation without collapsing groups. The `:over` clause requires both `:partition-by` and `:order-by`:
 
-```clojure
+```datalog
 (query [:find ?order (delivery-score ?flag :over (:partition-by ?customer :order-by ?order))
         :where [?customer :customer/name ?name]
                [?order :order/customer ?customer]

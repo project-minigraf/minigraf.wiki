@@ -30,7 +30,7 @@ Both forms share one hard rule: every `?variable` that appears inside the expres
 
 Two short transacts add fields needed for the examples in this section.
 
-```clojure
+```datalog
 ; tx 18: add qty and unit price to Ben's laptop line item
 (transact [
   [:ben-order-1-item-1 :order-item/qty   1]
@@ -54,7 +54,7 @@ After tx 19, `tx_count` = 19.
 
 The most common expression clause is a comparison filter. Place a single predicate expression inside double brackets and Minigraf will discard any binding row where it is false.
 
-```clojure
+```datalog
 (query [:find ?name ?price
         :where [?p :product/name ?name]
                [?p :product/price ?price]
@@ -74,7 +74,7 @@ The most common expression clause is a comparison filter. Place a single predica
 
 All six comparison operators work the same way. They can compare a variable against a literal or compare two variables against each other:
 
-```clojure
+```datalog
 [(< ?price 500)]          ; less than
 [(>= ?price 100)]         ; greater than or equal
 [(= ?status :placed)]     ; equality — works on keywords too
@@ -89,7 +89,7 @@ All six comparison operators work the same way. They can compare a variable agai
 
 A binding expression evaluates an arithmetic expression and assigns the result to a new variable. Write the expression first and the target variable second, both inside the outer brackets:
 
-```clojure
+```datalog
 (query [:find ?product-name ?qty ?price ?line-total
         :where [:ben-order-1-item-1 :order-item/product ?p]
                [?p :product/name ?product-name]
@@ -116,7 +116,7 @@ Arithmetic operators: `+` `-` `*` `/`. Integer division truncates toward zero. D
 
 The delivery-delay query shows the two forms working together. The binding computes the delay; the filter discards on-time orders:
 
-```clojure
+```datalog
 (query [:find ?customer-name ?delay-days
         :where [?order :order/customer ?customer]
                [?customer :customer/name ?customer-name]
@@ -142,7 +142,7 @@ The delivery-delay query shows the two forms working together. The binding compu
 
 Minigraf validates that every variable referenced inside an expression is already bound at the point where the expression clause appears. This check runs during parsing, not at query time.
 
-```clojure
+```datalog
 ; PARSE ERROR — ?delay-days is referenced before it is bound
 (query [:find ?customer-name
         :where [?order :order/customer ?customer]
@@ -155,7 +155,7 @@ Minigraf validates that every variable referenced inside an expression is alread
 
 Fix: move the binding clause before any clause that uses the variable it introduces.
 
-```clojure
+```datalog
 ; Correct ordering
 (query [:find ?customer-name
         :where [?order :order/customer ?customer]
@@ -172,7 +172,7 @@ Fix: move the binding clause before any clause that uses the variable it introdu
 
 Four string predicates are available as filter clauses: `starts-with?`, `ends-with?`, `contains?`, and `matches?`. All four take a string variable as their first argument.
 
-```clojure
+```datalog
 ; Products whose SKU starts with "LP"
 (query [:find ?name ?sku
         :where [?p :product/name ?name]
@@ -188,7 +188,7 @@ Four string predicates are available as filter clauses: `starts-with?`, `ends-wi
 1 result(s) found.
 ```
 
-```clojure
+```datalog
 ; Products whose name contains "Phone"
 (query [:find ?name
         :where [?p :product/name ?name]
@@ -212,7 +212,7 @@ Four string predicates are available as filter clauses: `starts-with?`, `ends-wi
 
 Type predicates filter bindings to rows where the value has a specific Minigraf type. They are useful when an attribute stores mixed-type values or when you want to assert that data is well-formed.
 
-```clojure
+```datalog
 ; Confirm all product prices are integers
 (query [:find ?name ?price
         :where [?p :product/name ?name]
@@ -237,7 +237,7 @@ Type predicates filter bindings to rows where the value has a specific Minigraf 
 
 All eight products have integer prices, so all eight rows survive the filter.
 
-```clojure
+```datalog
 ; Confirm customer emails are strings
 (query [:find ?name ?email
         :where [?c :customer/name ?name]
@@ -263,7 +263,7 @@ Also available: `float?`, `boolean?`, `nil?`. Type predicates can be used as fil
 
 Expression bindings compose with aggregates. The pattern is: bind the computed value to a variable inside `:where`, then aggregate that variable in `:find`.
 
-```clojure
+```datalog
 ; Total order value using qty × price, grouped by customer
 (query [:find ?customer-name (sum ?line-total)
         :where [?customer :customer/name ?customer-name]

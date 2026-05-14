@@ -17,7 +17,7 @@ Corestore's delivery tracking page needs a list of all orders that are either `:
 
 The delivery tracking examples need clean, single-valued order statuses. Section 5 added `:delivered` to Ben's order without retracting `:placed`, and Clara's order has a stale `:processing` fact. This section retracts those before adding the new data.
 
-```clojure
+```datalog
 ; Retract stale status facts
 (retract [
   [:ben-order-1   :order/status :placed]
@@ -27,7 +27,7 @@ The delivery tracking examples need clean, single-valued order statuses. Section
 
 Now add Clara's second order (cancelled) and advance Clara's first order to `:shipped`:
 
-```clojure
+```datalog
 (transact [
   [:clara-order-2        :order/customer :clara]
   [:clara-order-2        :order/status   :cancelled]
@@ -56,7 +56,7 @@ After these two operations, the live order statuses are:
 
 ### Delivery tracking: orders in `:shipped` or `:delivered` status
 
-```clojure
+```datalog
 (query [:find ?customer-name ?status
         :where [?order :order/customer ?customer]
                [?customer :customer/name ?customer-name]
@@ -84,7 +84,7 @@ The outer `[?order :order/status ?status]` clause binds `?status` for every stat
 
 All branches of an `or` must introduce the **same set of new variable names**. A variable that already appears in the outer `:where` context is not "new" — it is shared, and different branches can reference it freely. But any *new* variable introduced in one branch must also be introduced in every other branch under the same name.
 
-```clojure
+```datalog
 ; ERROR — branches introduce different new variables
 (or [?order :order/status ?s1]
     [?order :order/status ?s2])
@@ -107,7 +107,7 @@ The rule exists because the outer query needs to know, statically, which variabl
 
 This query finds all products that are directly assigned to either the Audio or Mobile category:
 
-```clojure
+```datalog
 (query [:find ?name ?category-name
         :where [?p :product/name ?name]
                [?p :product/category ?cat]
@@ -133,7 +133,7 @@ Both phones are assigned directly to `:cat-mobile` ("Mobile"). No products are a
 
 A single `or` branch can contain multiple clauses by wrapping them with `(and ...)`. The `and` groups all its clauses into one logical unit that must collectively succeed for the branch to succeed.
 
-```clojure
+```datalog
 ; Items under $100 in the Accessories category, OR any Mobile phone
 (query [:find ?name
         :where [?p :product/name ?name]
@@ -166,7 +166,7 @@ Branch one matches accessories priced below $100: USB-C Cable 2m ($19) and Compa
 
 Clara's refund covers items from both `:clara-order-1` and `:clara-order-2`. The two branches reference different order literals, but both produce the same `?item` entity:
 
-```clojure
+```datalog
 (query [:find ?product-name ?price
         :where [?item :order-item/product ?p]
                [?p :product/name ?product-name]
@@ -195,7 +195,7 @@ Clara's refund covers items from both `:clara-order-1` and `:clara-order-2`. The
 
 When branches navigate through different intermediate entities, each branch's navigation variable can be private:
 
-```clojure
+```datalog
 ; Items from a shipped order OR from a cancelled order
 (query [:find ?product-name
         :where [?item :order-item/product ?p]
@@ -226,7 +226,7 @@ When branches navigate through different intermediate entities, each branch's na
 
 Every variable listed in `[join-vars]` must already be bound by clauses that appear **before** the `or-join` in the `:where` clause. You cannot introduce a join variable for the first time inside an `or-join` branch.
 
-```clojure
+```datalog
 ; ERROR — ?item is not bound before the or-join
 (query [:find ?product-name
         :where [?p :product/name ?product-name]
@@ -253,7 +253,7 @@ The reason is the same as for `not-join`: the engine needs to evaluate the outer
 
 `or` and `or-join` may appear inside a rule body, exactly as they do inside a `:where` clause.
 
-```clojure
+```datalog
 ; Define "active" as: placed, processing, or shipped
 (rule [(active-order ?customer ?order)
        [?order :order/customer ?customer]
@@ -264,7 +264,7 @@ The reason is the same as for `not-join`: the engine needs to evaluate the outer
 
 With that rule in place, find all customers who have at least one active order:
 
-```clojure
+```datalog
 (query [:find ?customer-name
         :where [?customer :customer/name ?customer-name]
                (active-order ?customer ?order)])
@@ -284,7 +284,7 @@ Alice appears twice because she has two active orders (`:alice-order-1` and `:al
 
 The result has one row per `(customer-name, order)` pair. To collapse Alice's rows into a single customer count, aggregate in `:find`:
 
-```clojure
+```datalog
 (query [:find ?customer-name (count ?order)
         :where [?customer :customer/name ?customer-name]
                (active-order ?customer ?order)])
