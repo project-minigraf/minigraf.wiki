@@ -36,27 +36,27 @@ cd minigraf
 cargo build
 ```
 
+## Load the Corestore dataset
+
+All tutorial sections share a common starting dataset. Load it once and persist it to a local file before working through any section:
+
+```bash
+cargo run --bin minigraf -- --file corestore.graph < demos/tutorial_corestore_setup.txt
+```
+
+This creates `corestore.graph` in the current directory and runs 3 transactions (tx_count 1–3): product catalogue, customer records, and initial orders. Every tutorial page assumes these facts are present and references them by name.
+
 ## Start the REPL
 
 ```bash
-cargo run --bin minigraf
+cargo run --bin minigraf -- --file corestore.graph
 ```
 
-This drops you into an interactive session. Type Datalog commands at the prompt. To exit, press `Ctrl-D` or type `EXIT`.
-
-## Load the Corestore dataset
-
-All tutorial sections share a common starting dataset. Load it once before working through any section:
-
-```bash
-cargo run --bin minigraf < demos/tutorial_corestore_setup.txt
-```
-
-This runs 3 transactions (tx_count 1–3): product catalogue, customer records, and initial orders. Every tutorial page assumes these facts are present and references them by name.
+This opens `corestore.graph` (created above) and drops you into an interactive session. Type Datalog commands at the prompt. To exit, press `Ctrl-D` or type `EXIT`.
 
 ## A note on transaction counts
 
-`tx_count` increments once per `transact` or `retract` call — never on queries. The tutorial sections must be run in order for `:as-of N` examples to produce the results shown. If you run extra transacts between sections (for example, to experiment), your tx_count will be higher than expected and the time-travel examples will not match. If that happens, the simplest fix is to restart with a fresh database and reload the dataset.
+`tx_count` increments once per `transact` or `retract` call — never on queries. The tutorial sections must be run in order for `:as-of N` examples to produce the results shown. If you run extra transacts between sections (for example, to experiment), your tx_count will be higher than expected and the time-travel examples will not match. If that happens, the simplest fix is to delete `corestore.graph` and re-run the load command above.
 
 ## Tutorial sections
 
