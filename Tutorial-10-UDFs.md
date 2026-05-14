@@ -297,7 +297,7 @@ Order entity IDs are UUID-based and vary between runs. The three score values (1
 |---|---|
 | `register_predicate(name, f)` | Register a single-argument `&Value -> bool` filter. Use in `:where` as `[(name? ?var)]`. |
 | `register_aggregate(name, init, step, finalise)` | Register a typed aggregate state machine. Use in `:find` as `(name ?var)` or in `:over` window clauses. |
-| UDF aggregate in `:over` window | `(name ?var :over (:partition-by ?p))` — annotates each row with the UDF result computed over its partition, without collapsing rows. |
+| UDF aggregate in `:over` window | `(name ?var :over (:partition-by ?p :order-by ?x))` — annotates each row with the UDF result computed over its partition, without collapsing rows. `:order-by` is required. |
 | Accumulator type `Acc` | Any `Send + 'static` type. Closures receive typed `&mut Acc` / `&Acc` — no manual downcasting needed. |
 | `finalise(_n: usize)` | The `usize` argument is the row count for the group. Useful for averages or thresholds. |
 | Runtime resolution | UDF names are resolved at execution time, not at parse time. A missing UDF name produces an execution error, not a parse error. |
