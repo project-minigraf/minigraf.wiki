@@ -132,6 +132,8 @@ See [Bi-temporal queries](Datalog-Reference#bi-temporal-queries).
 
 Rules compose with marketplace entities exactly as they do with any other entities. The `subcategory` rule from [Section 4](Tutorial-04-Recursive-Rules) traverses the category hierarchy; here it connects marketplace products to their root category:
 
+**Query — marketplace products under Electronics ancestry:**
+
 ```clojure
 ; Re-define the subcategory rule (same as Section 4)
 (rule [(subcategory ?parent ?child)
