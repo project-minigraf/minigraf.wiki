@@ -75,6 +75,8 @@ See [Pattern clauses](Datalog-Reference#pattern-clauses) and [Expression clauses
 
 Repeating the four-way join in every query that needs customer–seller pairs is verbose. A rule encapsulates it:
 
+> **Session note:** Rules are not persisted to the `.graph` file. If you start a new REPL session and continue from a saved `corestore.graph`, you must re-define `customer-of-seller` (below) and `subcategory` (from [Section 4](Tutorial-04-Recursive-Rules)) before running any query that uses them.
+
 **Query 2 — Customer–seller rule:**
 
 ```datalog

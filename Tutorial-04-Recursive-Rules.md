@@ -148,6 +148,7 @@ Minigraf uses **semi-naive fixed-point evaluation** for recursive rules. The eng
 - Rules are invoked in `:where` clauses using parentheses: `(subcategory :cat-electronics ?cat)`.
 - Semi-naive fixed-point evaluation handles graphs of any depth and correctly terminates on cyclic graphs.
 - A rule's anchor (the entity passed as the first argument) is *excluded* from its own result set — `subcategory` finds descendants, not the root itself.
+- **Rules are session-scoped.** Rule definitions are held in memory and are not persisted to the `.graph` file. If you close and reopen the REPL, you must re-define any rules before running queries that use them. Facts survive across sessions; rules do not.
 
 ---
 
