@@ -128,6 +128,45 @@ See [Bi-temporal queries](Datalog-Reference#bi-temporal-queries).
 
 ---
 
+## Recursive rules across the marketplace graph
+
+Rules compose with marketplace entities exactly as they do with any other entities. The `subcategory` rule from [Section 4](Tutorial-04-Recursive-Rules) traverses the category hierarchy; here it connects marketplace products to their root category:
+
+```clojure
+; Re-define the subcategory rule (same as Section 4)
+(rule [(subcategory ?parent ?child)
+       [?child :category/parent ?parent]])
+(rule [(subcategory ?parent ?child)
+       [?child :category/parent ?mid]
+       (subcategory ?parent ?mid)])
+
+; Find marketplace products under the Electronics category ancestry
+(query [:find ?product-name ?seller-name
+        :where [?order :order/seller ?seller]
+               [?seller :seller/name ?seller-name]
+               [?item :order-item/order ?order]
+               [?item :order-item/product ?p]
+               [?p :product/name ?product-name]
+               [?p :product/category ?cat]
+               (subcategory :cat-electronics ?cat)])
+```
+
+```
+?product-name     ?seller-name
+-------------------------------
+"BudgetBook 14"   "TechSource"
+
+1 result(s) found.
+```
+
+BudgetBook 14 is in `:cat-laptops`. The `subcategory` rule finds that `:cat-laptops` is a descendant of `:cat-electronics` (via the direct parent link). The query therefore returns it as a product under the Electronics ancestry, ordered via TechSource.
+
+This is the same recursive fixed-point evaluation introduced in Section 4 — it works across entities of any type, including marketplace sellers and order-items.
+
+See [Rules](Datalog-Reference#rules) and [Section 4: Recursive Rules](Tutorial-04-Recursive-Rules).
+
+---
+
 ## Sellers with no completed deliveries
 
 Neither seller has delivered an order yet. Negation makes this queryable directly:
