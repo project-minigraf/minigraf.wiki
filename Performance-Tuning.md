@@ -160,7 +160,7 @@ Where possible, bound the depth explicitly, or use `max_derived_facts` as a back
 
 ## Benchmark Reference
 
-Full results with per-group commentary: [BENCHMARKS.md](../blob/main/BENCHMARKS.md).
+Full results with per-group commentary: [BENCHMARKS.md](../blob/main/docs/BENCHMARKS.md).
 
 Live history across releases: [bencher.dev/perf/minigraf/plots](https://bencher.dev/perf/minigraf/plots).
 

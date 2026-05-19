@@ -60,7 +60,7 @@ a one-line problem statement, the Datalog (or Rust API where needed), and brief 
 - [Repository](https://github.com/project-minigraf/minigraf)
 - [README](https://github.com/project-minigraf/minigraf/blob/main/README.md)
 - [ROADMAP.md](https://github.com/project-minigraf/minigraf/blob/main/ROADMAP.md)
-- [BENCHMARKS.md](https://github.com/project-minigraf/minigraf/blob/main/BENCHMARKS.md)
+- [BENCHMARKS.md](https://github.com/project-minigraf/minigraf/blob/main/docs/BENCHMARKS.md)
 - [PHILOSOPHY.md](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md)
 - [CONTRIBUTING.md](https://github.com/project-minigraf/minigraf/blob/main/CONTRIBUTING.md)
 - **[Demo: Temporal Reasoning](https://github.com/adityamukho/temporal_reasoning)** — Working AI agent using Minigraf's bi-temporal model
