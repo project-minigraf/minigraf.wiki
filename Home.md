@@ -41,6 +41,7 @@ a one-line problem statement, the Datalog (or Rust API where needed), and brief 
 - **[Use Cases](Use-Cases)** — Detailed guides for the three primary deployment targets: AI agents, mobile apps, and WASM/browser
 - **[Comparison](Comparison)** — Side-by-side comparison with XTDB, Cozo, Datomic, GraphLite, petgraph, IndraDB, SurrealDB, and time-series databases; temporal vs. time-series explainer
 - **[Learning Resources](Learning-Resources)** — Curated links for Datalog, temporal databases, and SQLite internals
+- **[Performance Tuning](Performance-Tuning)** — cost model, configuration knobs, query patterns, and benchmark reference
 
 ## Packages
 
