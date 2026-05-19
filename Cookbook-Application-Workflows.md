@@ -257,6 +257,7 @@ The two layers serve complementary roles:
 ```
 
 **Notes:**
+- The `blocked-by` rule must be defined in the current REPL session before running this query — see Recipe 7 for the two-clause rule definition
 - `:as-of 5` ensures the query sees the database state after tx 5, including the `:complete` status update
 - The `blocked-by` rule is evaluated within the `:as-of 5` snapshot — only edges that existed at tx 5 are traversed
 - Use this for retrospective sprint planning: "why was :task-d still blocked at the end of sprint 3?"
