@@ -80,7 +80,7 @@ rules it needs even if they appear elsewhere on this page.
 
 **Notes:**
 - Only presence or absence of results matters; the returned value is the destination itself
-- To count all reachable nodes from a root: `(count ?dst)` — returns 0 if unreachable
+- To count all reachable nodes from a root: `(count ?dst)` — returns no results (empty set) if unreachable
 - Substitute both entity arguments with variables to check reachability across all node pairs
 
 ---
@@ -131,7 +131,7 @@ rules it needs even if they appear elsewhere on this page.
 
 **Notes:**
 - Result includes all shared ancestors, not just the nearest common ancestor (LCA)
-- To find only the LCA: add `(not-join [?common] [?closer] (ancestor :carol ?closer) (ancestor :dave ?closer) (ancestor ?closer ?common))` — complex but expressible
+- To find only the LCA: add `(not-join [?common] (ancestor :carol ?closer) (ancestor :dave ?closer) (ancestor ?closer ?common))` — complex but expressible
 - The two `ancestor` sub-queries are independent; Minigraf evaluates each and intersects
 
 ---
@@ -153,14 +153,14 @@ rules it needs even if they appear elsewhere on this page.
        (all-reports ?mid ?report)])
 
 (query [:find ?report
-        :where (or-join [?report]
+        :where (or
                  (all-reports :alice ?report)
                  (all-reports :bob ?report))])
 ;; => :carol, :dave (under :alice) and :eve (under :bob)
 ```
 
 **Notes:**
-- `or-join [?report]` declares `?report` as the variable shared across branches; branch-private intermediates are allowed
+- `(or ...)` unions the results of both branches; `?report` is the shared output variable introduced by either branch
 - Each branch is a complete sub-query; results are deduplicated across branches
 - Equivalent to two separate queries + set union, but resolved in a single round-trip
 
