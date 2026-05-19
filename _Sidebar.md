@@ -13,6 +13,13 @@
 - [10. User-defined functions](Tutorial-10-UDFs)
 - [11. Marketplace](Tutorial-11-Marketplace)
 
+## Cookbook
+
+- [Graph Traversal](Cookbook-Graph-Traversal)
+- [Time Travel](Cookbook-Time-Travel)
+- [Bitemporal Modeling](Cookbook-Bitemporal-Modeling)
+- [App Workflows](Cookbook-Application-Workflows)
+
 ---
 
 ## Reference

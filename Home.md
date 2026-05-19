@@ -20,6 +20,20 @@ e-commerce storyline. Each section builds on the last.
 - [10. User-defined functions](Tutorial-10-UDFs)
 - [11. Marketplace — multi-seller queries](Tutorial-11-Marketplace)
 
+## Cookbook
+
+Problem-oriented recipes for common Minigraf patterns. Each recipe is self-contained:
+a one-line problem statement, the Datalog (or Rust API where needed), and brief notes.
+
+- [Graph Traversal Patterns](Cookbook-Graph-Traversal) — neighbors, transitive closure,
+  reachability, leaf detection, degree, property graphs, edge reification
+- [Audit and Time-Travel Idioms](Cookbook-Time-Travel) — point-in-time, time-interval,
+  time-point lookup, and time-interval lookup across both time axes
+- [Bitemporal Modeling](Cookbook-Bitemporal-Modeling) — bounded facts, retroactive
+  corrections, future-dating, overlapping periods, lifecycle end
+- [Application Workflow Patterns](Cookbook-Application-Workflows) — agent memory,
+  offline-first state, task DAGs, GraphRAG, multi-tenant fleet patterns
+
 ## Pages
 
 - **[Datalog Reference](Datalog-Reference)** — Complete syntax reference: facts, queries, recursive rules, bi-temporal operators, value types, and the EDN command syntax
