@@ -197,6 +197,6 @@ heaptrack_print -f heaptrack.memory_profile.*.zst --merge-backtraces=0
 | **Native (file-backed)** | Full feature set. WAL, checkpoint, `page_cache_size`, and `PreparedQuery` all apply. |
 | **Native (in-memory)** | No WAL or checkpoint. `page_cache_size` has no effect — all reads hit RAM. |
 | **WASM (browser)** | `BrowserBufferBackend` pre-loads all pages into RAM at open time. `wal_checkpoint_threshold` is ignored (no WAL sidecar). `page_cache_size` has no effect — same as in-memory native. |
-| **WASI** | Same as native file-backed. All knobs apply. |
+| **WASI** | Same as native file-backed except filesystem access goes through the WASI sandbox. All knobs apply. |
 | **Android / iOS (UniFFI)** | Same embedded model as native. Keep `wal_checkpoint_threshold` low (100–200) to reduce WAL replay time on cold open under OS storage restrictions. |
 | **Python / Node.js / Java (FFI)** | `PreparedQuery` is not exposed over UniFFI or napi-rs — prepare/execute must be done in Rust. Per-call FFI overhead is negligible compared to query cost. |
