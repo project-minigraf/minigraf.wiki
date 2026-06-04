@@ -46,7 +46,7 @@ let db = OpenOptions::new()
 |---|---|---|
 | `page_cache_size` | 256 | pages (1 page = 4KB) |
 | `wal_checkpoint_threshold` | 1000 | WAL entries |
-| `max_derived_facts` | 100,000 | derived facts per rule iteration |
+| `max_derived_facts` | 1,000,000 | derived facts per rule iteration |
 | `max_results` | 1,000,000 | total query results |
 
 **`page_cache_size`** — File-backed databases only. The LRU cache holds recently read B+tree pages
@@ -63,7 +63,9 @@ and call `db.checkpoint()` manually after the batch.
 
 **`max_derived_facts` / `max_results`** — Safety limits, not performance knobs. Lower them to fail
 fast on runaway recursive rules or unexpectedly large result sets; raise only if a legitimate query
-hits the ceiling.
+hits the ceiling. For one-off queries that need a different limit without reconfiguring the database,
+use `:max-derived-facts N` or `:max-results N` directly in the query vector — see the
+[Datalog Reference](Datalog-Reference#max-derived-facts-and-max-results--per-query-complexity-limits).
 
 ---
 
