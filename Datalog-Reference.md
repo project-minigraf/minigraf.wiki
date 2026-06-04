@@ -27,7 +27,11 @@ query-cmd    ::= "(" "query" query-vector ")"
 query-vector ::= "[" query-section+ "]"
 query-section ::=
     find-section | where-section | as-of-section |
-    valid-at-section | any-valid-time-section | with-section
+    valid-at-section | any-valid-time-section | with-section |
+    max-derived-facts-section | max-results-section
+
+max-derived-facts-section ::= ":max-derived-facts" integer
+max-results-section       ::= ":max-results" integer
 
 find-section           ::= ":find" find-spec+
 where-section          ::= ":where" where-clause+
@@ -334,6 +338,29 @@ Every fact has two time dimensions:
         :valid-at "2023-06-01"
         :where [:alice :person/name ?name]])
 ```
+
+### `:max-derived-facts` and `:max-results` — per-query complexity limits
+
+Override the database-level `OpenOptions` complexity limits for a single query:
+
+```datalog
+;; Run a transitive-closure query that would normally hit the 1M default
+(query [:find ?ancestor
+        :where (ancestor ?ancestor "abc123")
+        :max-derived-facts 5000000
+        :max-results 10000])
+```
+
+Both keys are optional and order-independent. Omitting a key falls back to the `OpenOptions`
+value for that limit. Values must be positive integers (≥ 1).
+
+- `:max-derived-facts N` — caps how many facts the recursive rule engine can derive
+  internally before returning an error. Use when a legitimate recursive query exceeds
+  the database default.
+- `:max-results N` — caps the maximum number of result rows returned. Applies inside
+  the rule evaluator; for non-recursive queries results are not truncated by this value.
+
+The limits are applied for that query only and do not affect subsequent queries.
 
 ### Combined bi-temporal query
 
