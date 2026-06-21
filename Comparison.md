@@ -26,6 +26,8 @@
 
 XTDB is the primary inspiration for Minigraf's temporal model. If you need production-grade bi-temporal Datalog today and a JVM is acceptable, XTDB is the better choice. Minigraf aims to be the single-file, embedded, Rust alternative.
 
+**Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
+
 ---
 
 ## Cozo
@@ -35,6 +37,8 @@ XTDB is the primary inspiration for Minigraf's temporal model. If you need produ
 - ❌ **Cozo**: Multi-file storage (RocksDB/Sled backends), no true bi-temporal model (historical mode is append-only, not full bi-temporal)
 
 Cozo is the closest Rust competitor. The key differentiators: Minigraf has a proper bi-temporal model (independent transaction time and valid time); Cozo's "historical" mode is closer to append-only event sourcing. Minigraf is single-file; Cozo requires a directory.
+
+**Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
 
 ---
 
@@ -46,6 +50,8 @@ Cozo is the closest Rust competitor. The key differentiators: Minigraf has a pro
 
 Datomic is the other major inspiration alongside XTDB. Minigraf borrows the EAV model, the four covering indexes (EAVT/AEVT/AVET/VAET), and the temporal query semantics. The positioning is complementary: Minigraf is for embedded use cases where Datomic cannot go.
 
+**Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
+
 ---
 
 ## GraphLite
@@ -55,6 +61,8 @@ Datomic is the other major inspiration alongside XTDB. Minigraf borrows the EAV 
 - ❌ **GraphLite**: Multi-file storage (Sled directories), no bi-temporal support
 
 If you need GQL compliance rather than Datalog, GraphLite is the better choice.
+
+**Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
 
 ---
 
@@ -66,6 +74,8 @@ If you need GQL compliance rather than Datalog, GraphLite is the better choice.
 
 **These are not competing tools.** petgraph is the right choice when you need graph algorithms over an in-memory structure. Minigraf is the right choice when you need a persistent, queryable, time-aware graph store. They can be used together: load a subgraph from Minigraf into petgraph for algorithm execution, write results back.
 
+**Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
+
 ---
 
 ## IndraDB
@@ -73,6 +83,8 @@ If you need GQL compliance rather than Datalog, GraphLite is the better choice.
 - ✅ **Minigraf**: Single `.graph` file, bi-temporal first-class, Datalog queries, WAL crash recovery
 - ✅ **IndraDB**: Rust embedded graph database with pluggable backends (in-memory, RocksDB), property graph model, more mature
 - ❌ **IndraDB**: No bi-temporal support; RocksDB backend is multi-file; property graph model (not EAV/Datalog)
+
+**Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
 
 ---
 
@@ -83,6 +95,8 @@ If you need GQL compliance rather than Datalog, GraphLite is the better choice.
 - ❌ **SurrealDB**: Client-server oriented, no single-file option, no bi-temporal model
 
 **Not competing tools.** SurrealDB targets teams that need a full-featured distributed database with a rich query language. Minigraf targets developers who want to embed a lightweight bi-temporal graph store directly in their application — no server, no configuration, one file.
+
+**Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
 
 ---
 
@@ -101,6 +115,8 @@ These are frequently confused with temporal databases. They are different catego
 
 Use Minigraf when you need to ask *"what did my data look like at a point in the past?"* across linked entities — agent beliefs, audit records, knowledge graphs, correction histories. Use InfluxDB or Prometheus when you need to ingest thousands of IoT readings per second and visualise trends or set alerts.
 
+**Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
+
 ---
 
 ## DuckDB
@@ -112,6 +128,8 @@ Use Minigraf when you need to ask *"what did my data look like at a point in the
 DuckDB is an embedded, single-file OLAP database designed for analytical workloads — column scans, aggregations, window functions, and data-frame processing at high speed. Minigraf's strength is the opposite end of the spectrum: low-latency traversal and time-travel over connected, version-controlled entity graphs.
 
 **Complementary, not competing.** A realistic combination: store agent beliefs or domain entities in Minigraf (temporal knowledge graph), periodically snapshot query results into DuckDB for aggregation and reporting. Each tool does what it does best.
+
+**Try it:** [See bi-temporal Datalog in your browser — no install needed →](https://minigraf-playground.vercel.app/)
 
 ---
 
