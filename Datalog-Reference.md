@@ -801,6 +801,8 @@ Rules define named relations that can be used in queries. They support recursion
 
 Rules use semi-naive fixed-point evaluation. Cycles in the graph are handled correctly — the evaluator converges on the fixed point without infinite loops.
 
+When a query binds at least one argument to a recursive rule, Minigraf automatically applies **magic sets rewriting** — the query is rewritten top-down to propagate bound values into the recursion, avoiding full-relation scans. No user action is required; the optimisation is transparent. Note: mutual recursion through negation is not rewritten and falls back to bottom-up evaluation.
+
 ### Family tree example
 
 ```datalog
