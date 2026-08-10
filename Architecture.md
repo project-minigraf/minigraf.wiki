@@ -200,10 +200,35 @@ CRC32-protected entries ensure partial writes (from crashes) are safely discarde
 
 ---
 
+## File Locking
+
+A `.graph` file is guarded by a sidecar advisory lock, `<db>.graph.lock`, created
+with exclusive-create semantics and holding the owning process's PID. It is
+removed when the `FileBackend` drops.
+
+**One handle per file, per process.** The lock excludes not just other processes
+but other handles inside the same one. A second `open` on a file this process
+already has open is refused, naming the same-process case. This matters because
+each `FileBackend` caches its own `header.page_count`, allocates new pages from
+that count, and bounds-checks `read_page` against it — two handles on one file
+give two page tables that diverge, which surfaces as
+`Page N out of bounds (total pages: M)` and, past that, structural corruption.
+`Minigraf` is cheap to clone and all clones share one database, so cloning the
+existing handle is always the right move (#304).
+
+**Stale locks.** A lock whose holder is a *different* process that is no longer
+running is treated as stale: it is removed and the open retried, which recovers
+from a crashed holder. This is procfs-only — without `/proc`, liveness cannot be
+determined and the code deliberately errs towards "alive", so on macOS and
+Windows a crashed holder's lock must be removed by hand.
+
+---
+
 ## Thread Safety
 
 - Concurrent reads via `Arc<RwLock<FactStorage>>`
 - Exclusive write via `Mutex<WriteTransaction>`
+- One live handle per file per process, enforced by the sidecar lock (see File Locking above)
 - Rule registry is independently `Arc<RwLock<RuleRegistry>>`
 - Function registry (`FunctionRegistry`) is `Arc<RwLock<FunctionRegistry>>` — shared between all query executions; built-in aggregates registered at startup; user-defined aggregates and predicates registered via `register_aggregate` / `register_predicate` (Phase 7.7b)
 - Page cache uses read-lock on hits, write-lock only on misses — minimises contention for read-heavy workloads
