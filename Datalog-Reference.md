@@ -85,7 +85,7 @@ vector    ::= "[" edn-value* "]"
 map       ::= "{" (edn-value edn-value)* "}"
 
 (* ── Primitives ───────────────────────────────────────────────────────── *)
-keyword   ::= ":" (letter | digit | "/" | "-" | "_")+
+keyword   ::= ":" (letter | digit | "/" | "-" | "_" | "?")+
 symbol    ::= (letter | "_") (letter | digit | "?" | "_" | "-" | "/")*
             | "-" (letter | digit | "?" | "_" | "-" | "/")+
 variable  ::= "?" (letter | digit | "?" | "_" | "-" | "/")*
