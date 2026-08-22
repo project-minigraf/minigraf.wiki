@@ -217,8 +217,13 @@ On a filesystem that cannot lock at all, `open()` fails rather than proceeding
 unprotected. `OpenOptions::allow_unlocked(true)` overrides this, and accepts the
 corruption risk that comes with it.
 
-On Windows these locks are mandatory rather than advisory, so other processes
-cannot read an open `.graph` file.
+On Windows these locks are mandatory rather than advisory, and they exclude
+every handle but the one holding them — including another handle in the same
+process. While a database is open you cannot read its `.graph` file through a
+second handle, your own included; the attempt fails with os error 33, "another
+process has locked a portion of the file", even when that process is you.
+Close the database first. On Unix the lock is advisory and such a read
+succeeds.
 
 A cross-process `WouldBlock` is retried with bounded backoff (10 attempts,
 5ms doubling, capped at 50ms, ~375ms total) before being reported as a real
