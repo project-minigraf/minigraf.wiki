@@ -202,12 +202,32 @@ CRC32-protected entries ensure partial writes (from crashes) are safely discarde
 
 ## File Locking
 
-A `.graph` file is guarded by a sidecar advisory lock, `<db>.graph.lock`, created
-with exclusive-create semantics and holding the owning process's PID. It is
-removed when the `FileBackend` drops.
+A `.graph` file is guarded by a kernel file lock taken on the file itself
+(`std::fs::File::try_lock`: `flock` on Unix, `LockFileEx` on Windows). The lock
+is released by the kernel whenever the holding process exits, however it exits,
+so a crashed holder never leaves the database unopenable. Because `flock` and
+OFD locks attach to the open file description rather than the process, a second
+open within one process is refused too.
 
-**One handle per file, per process.** The lock excludes not just other processes
-but other handles inside the same one. A second `open` on a file this process
+There is no lock file. A `.graph.lock` sidecar left behind by versions before
+1.3 is ignored and never deleted, since a still-running old process may depend
+on it. Running mixed versions against one file is not supported.
+
+On a filesystem that cannot lock at all, `open()` fails rather than proceeding
+unprotected. `OpenOptions::allow_unlocked(true)` overrides this, and accepts the
+corruption risk that comes with it.
+
+On Windows these locks are mandatory rather than advisory, so other processes
+cannot read an open `.graph` file.
+
+A cross-process `WouldBlock` is retried with bounded backoff (10 attempts,
+5ms doubling, capped at 50ms, ~375ms total) before being reported as a real
+conflict, to ride out the transient window where a forked-but-not-yet-exec'd
+subprocess holds a duplicate of someone else's lock — the same class of
+problem SQLite's `busy_timeout` solves. A same-process conflict is not
+retried; it fails immediately, since waiting could never help.
+
+**One handle per file, per process.** A second `open` on a file this process
 already has open is refused, naming the same-process case. This matters because
 each `FileBackend` caches its own `header.page_count`, allocates new pages from
 that count, and bounds-checks `read_page` against it — two handles on one file
@@ -216,19 +236,13 @@ give two page tables that diverge, which surfaces as
 `Minigraf` is cheap to clone and all clones share one database, so cloning the
 existing handle is always the right move (#304).
 
-**Stale locks.** A lock whose holder is a *different* process that is no longer
-running is treated as stale: it is removed and the open retried, which recovers
-from a crashed holder. This is procfs-only — without `/proc`, liveness cannot be
-determined and the code deliberately errs towards "alive", so on macOS and
-Windows a crashed holder's lock must be removed by hand.
-
 ---
 
 ## Thread Safety
 
 - Concurrent reads via `Arc<RwLock<FactStorage>>`
 - Exclusive write via `Mutex<WriteTransaction>`
-- One live handle per file per process, enforced by the sidecar lock (see File Locking above)
+- One live handle per file per process, enforced by the kernel file lock (see File Locking above)
 - Rule registry is independently `Arc<RwLock<RuleRegistry>>`
 - Function registry (`FunctionRegistry`) is `Arc<RwLock<FunctionRegistry>>` — shared between all query executions; built-in aggregates registered at startup; user-defined aggregates and predicates registered via `register_aggregate` / `register_predicate` (Phase 7.7b)
 - Page cache uses read-lock on hits, write-lock only on misses — minimises contention for read-heavy workloads
