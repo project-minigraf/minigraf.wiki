@@ -38,6 +38,7 @@ let db = OpenOptions::new()
     .wal_checkpoint_threshold(500)  // checkpoint every 500 WAL entries
     .max_derived_facts(50_000)      // recursive rule safety ceiling
     .max_results(500_000)           // result set safety ceiling
+    .synchronous(SyncMode::Normal)  // skip per-write fsync; checkpoint stays durable
     .path("my.graph")
     .open()?;
 ```
@@ -48,6 +49,7 @@ let db = OpenOptions::new()
 | `wal_checkpoint_threshold` | 1000 | WAL entries |
 | `max_derived_facts` | 1,000,000 | derived facts per rule iteration |
 | `max_results` | 1,000,000 | total query results |
+| `synchronous` | `SyncMode::Full` | durability level (`Full` / `Normal`) |
 
 **`page_cache_size`** — File-backed databases only. The LRU cache holds recently read B+tree pages
 in memory; a cache miss triggers a disk read. The default (256 pages = 1MB) covers a ~10K-fact
@@ -66,6 +68,16 @@ fast on runaway recursive rules or unexpectedly large result sets; raise only if
 hits the ceiling. For one-off queries that need a different limit without reconfiguring the database,
 use `:max-derived-facts N` or `:max-results N` directly in the query vector — see the
 [Datalog Reference](Datalog-Reference#max-derived-facts-and-max-results--per-query-complexity-limits).
+
+**`synchronous`** — Controls WAL write durability, independent of `checkpoint()` (which always
+fsyncs the main file regardless of this setting). `SyncMode::Full` (default) fsyncs after every
+WAL write — every `transact`/`retract` is durable immediately, at the cost of a disk round-trip
+per write. `SyncMode::Normal` skips that per-write fsync; writes are still safe across an ordinary
+process crash, but only become disk-durable at the next checkpoint (auto-threshold, explicit, or
+clean close), so a window of writes is lost on OS crash or power loss. Combine with batched writes
+(see [Query Patterns](#batch-unrelated-writes-into-one-commit) below) for bulk loaders: open with
+`Normal`, `wal_checkpoint_threshold` high or `usize::MAX`, write the whole batch, then call
+`db.checkpoint()` once at the end.
 
 ---
 
@@ -122,6 +134,24 @@ selectivity but does not move `not` / `or` — manual ordering still matters.
         :where [?e :dept :engineering]
                [?e :role :admin]
                (not [?e :status :suspended])])
+```
+
+### Batch unrelated writes into one commit
+
+Each bare `db.execute()` call for a `transact`/`retract` triggers its own WAL write and, under the
+default `SyncMode::Full`, its own fsync. `begin_write()` + N `execute()` calls + one `commit()`
+already collapses all N facts into a single `tx_count` and a single WAL write — one fsync instead
+of N — as long as the facts don't share the same entity + attribute + `:valid-from` + `:valid-to`
+(that combination has its own semantics, unrelated to this optimization). Any call site issuing
+several independent `db.execute()` calls in a row (e.g. writing a batch of unrelated entity
+facts) should switch to this form.
+
+```rust
+let mut txn = db.begin_write()?;
+txn.execute("(transact [[:e1 :name \"a\"]])")?;
+txn.execute("(transact [[:e2 :name \"b\"]])")?;
+txn.execute("(transact [[:e3 :name \"c\"]])")?;
+txn.commit()?; // one WAL write, one fsync (at SyncMode::Full) for all three
 ```
 
 ### Use prepared queries for repeated patterns

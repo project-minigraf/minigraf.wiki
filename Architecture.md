@@ -175,7 +175,12 @@ WAL file layout:
     [ len u32 | postcard-bytes ]×num_facts
 ```
 
-CRC32-protected entries ensure partial writes (from crashes) are safely discarded. The WAL uses OS-buffered writes (no explicit fsync); configurable sync mode is a planned Phase 6.5 item.
+CRC32-protected entries ensure partial writes (from crashes) are safely discarded. Every WAL write is followed by a flush to disk, controlled by `OpenOptions::synchronous` (see [Performance Tuning](Performance-Tuning#configuration-knobs)):
+
+- **`SyncMode::Full`** (default) — `fdatasync` after every entry. Matches Minigraf's original always-fsync behavior; every committed `transact`/`retract` is durable immediately.
+- **`SyncMode::Normal`** — no per-write flush. Entries are still `write_all()`'d (safe across an ordinary process crash) but not forced to disk until the next checkpoint (auto-threshold, explicit `checkpoint()`, or clean close). Data written since the last checkpoint is lost only on OS crash or power loss, not process death. Intended for bulk loaders that can safely re-run from a checkpoint watermark.
+
+`checkpoint()` itself always fsyncs the main `.graph` file regardless of `synchronous` — it remains the hard durability boundary in both modes.
 
 ---
 
