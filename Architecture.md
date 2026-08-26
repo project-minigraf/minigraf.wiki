@@ -215,7 +215,7 @@ OFD locks attach to the open file description rather than the process, a second
 open within one process is refused too.
 
 There is no lock file. A `.graph.lock` sidecar left behind by versions before
-1.3 is ignored and never deleted, since a still-running old process may depend
+2.0 is ignored and never deleted, since a still-running old process may depend
 on it. Running mixed versions against one file is not supported.
 
 On a filesystem that cannot lock at all, `open()` fails rather than proceeding
