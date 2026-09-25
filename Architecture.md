@@ -25,10 +25,10 @@ src/
 │   ├── prepared.rs             — PreparedQuery: parse-once/execute-many with named $slot bind slots; BindValue enum (Entity/Val/TxCount/Timestamp/AnyValidTime); prepare_query(), substitute(); 19 unit tests
 │   └── types.rs                — EdnValue (incl. BindSlot), Pattern, DatalogQuery, AsOf (incl. Slot), ValidAt (incl. Slot), WhereClause, BinOp, UnaryOp, Expr (incl. Slot), WindowFunc, Order, WindowSpec, FindSpec::Window; WindowFunc::Udf(String) and UnaryOp::Udf(String) variants for user-defined functions (resolved at runtime)
 └── storage/
-    ├── mod.rs                  — StorageBackend trait, FileHeader v7, CommittedFactReader / CommittedIndexReader traits
-    ├── persistent_facts.rs     — PersistentFactStorage: v7 save/load, auto-migration v1–v6→v7, CommittedFactLoaderImpl
+    ├── mod.rs                  — StorageBackend trait, FileHeader v7 (v8 from v3.0.0), CommittedFactReader / CommittedIndexReader traits
+    ├── persistent_facts.rs     — PersistentFactStorage: v7 save/load, auto-migration v1–v6→v7, CommittedFactLoaderImpl (v3.0.0: v8 save/load, v7→v8 migration only)
     ├── index.rs                — EAVT/AEVT/AVET/VAET key types, FactRef, encode_value
-    ├── btree.rs                — legacy paged-blob B+tree (v5 migration only)
+    ├── btree.rs                — legacy paged-blob B+tree (v5 migration only; removed in v3.0.0)
     ├── btree_v6.rs             — on-disk B+tree: build_btree, OnDiskIndexReader, MutexStorageBackend
     ├── cache.rs                — LRU page cache: approximate-LRU, read-lock on hits
     ├── packed_pages.rs         — packed fact page format (~25 facts/4KB), MAX_FACT_BYTES
@@ -115,6 +115,24 @@ Four Datomic-style covering indexes are maintained for each committed fact:
 
 Each index entry is a `FactRef { page_id, slot_index }` — a pointer to the fact's location in the packed pages. Values are encoded with sort-order-preserving byte representation so range scans work correctly.
 
+#### Index key layout — changes in v3.0.0
+
+> **Goes live in v3.0.0** (merged in #377; not in any v2.x release). v2.x keeps the v7 layout below.
+
+In v2.x (format v7), `EavtKey` and `AevtKey` carry no value, so two values of one attribute written in the same transaction share a key. Reads can then return only one of them, and entity-bound and attribute-bound queries can disagree about which one (#371, #287). From v3.0.0 (format v8), each key identifies exactly one fact:
+
+| Key | v7 fields (v2.x) | v8 fields (v3.0.0) |
+|---|---|---|
+| EAVT | entity, attribute, valid_from, valid_to, tx_count | … + **value_bytes, asserted** |
+| AEVT | attribute, entity, valid_from, valid_to, tx_count | … + **value_bytes, asserted** |
+| AVET | attribute, value_bytes, valid_from, valid_to, entity, tx_count | … + **asserted** |
+| VAET | ref_target, attribute, valid_from, valid_to, source_entity, tx_count | … + **asserted** |
+
+- The new fields are **appended**, so entity and attribute range scans keep the same order. `value_bytes` is `encode_value(&value)`.
+- `asserted` keeps an assertion and a retraction of the same value in the same transaction apart.
+- Keys are built only through per-key constructors (`EavtKey::from_fact`, `EavtKey::entity_start`, `AevtKey::attribute_start`, …). Lookups scan from a start key and stop at the first non-matching key.
+- The query-time deduplication in `selective_fact_fetch` also uses the full fact identity `(entity, attribute, tx_count, asserted, value, valid_from, valid_to)`.
+
 ---
 
 ## File Format (v7)
@@ -158,6 +176,26 @@ Index pages (after fact pages): proper on-disk B+tree nodes (btree_v6.rs)
 **Serialisation**: facts use [postcard](https://github.com/jamesmunns/postcard) — lightweight, embedded-focused, endian-safe.
 
 **Migration**: `from_bytes` auto-migrates v1/v2/v3/v4/v5/v6 headers on open. v6 databases migrate to v7 on first checkpoint (header_checksum field added).
+
+### File format v8 — goes live in v3.0.0
+
+> **Not in any v2.x release.** Merged in #377 for the v3.0.0 milestone. Until v3.0.0 ships, the current format is v7 as described above.
+
+- **Layout:** same 84-byte header and page layout as v7. Only the `version` field (8) and the index key encoding (see [Index key layout](#index-key-layout--changes-in-v300)) differ. Fact pages are byte-identical.
+- **Supported formats:** v3.0.0 reads **v7 and v8 only** (`MIN_FORMAT_VERSION = 7`, `FORMAT_VERSION = 8`).
+- **v7 → v8 migration:**
+  - Automatic and one-way. On first open, a v7 file (written by v2.x) always has all four B+tree indexes rebuilt from its fact pages, then gets a v8 header.
+  - Crash safety: index pages are synced before the header is written, so a crash mid-rebuild leaves a v7 header and the next open rebuilds again.
+  - The transaction counter never moves backwards; it is floored at the header's `last_checkpointed_tx_count`.
+  - A migrated file cannot be opened by v2.x (`STG-006`).
+- **v1–v6 are no longer readable:**
+  - They fail with **`STG-028`** before any page is touched, and the file is left unmodified.
+  - To upgrade, open the file once with Minigraf v2.x (which migrates it to v7), then open it with v3.0.0.
+  - The v1→v2, one-per-page and v5→v6 migrations and `btree.rs` are removed.
+- **Error codes:**
+  - `STG-003` and `STG-004` (pre-v7 header sizes) are **deprecated**: no longer emitted, but still registered and documented, and never reused.
+  - `STG-005` now reads "Invalid header: expected 84 bytes, got {}"; `STG-006` reports "supported: 7-{}".
+- **Cost:** index entries now carry value bytes. A 10,000-fact file is about 12% larger. Short benchmarks on insert, query, checkpoint and open ran 4–14% slower.
 
 ---
 
