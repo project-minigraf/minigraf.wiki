@@ -37,15 +37,15 @@ in [Audit and Time-Travel Idioms](Cookbook-Time-Travel).
           [[:contract-99 :contract/status :active]
            [:contract-99 :contract/holder :alice]])
 
-;; Per-fact 5-element form for mixed periods in one transact
-(transact [[:policy-a :policy/status :active "2024-01-01" "2024-06-30"]
-           [:policy-b :policy/status :active "2024-03-01" "2024-12-31"]])
-;; [entity attribute value valid-from valid-to]
+;; Per-fact valid-time map for mixed periods in one transact
+(transact [[:policy-a :policy/status :active {:valid-from "2024-01-01" :valid-to "2024-06-30"}]
+           [:policy-b :policy/status :active {:valid-from "2024-03-01" :valid-to "2024-12-31"}]])
+;; [entity attribute value {:valid-from ... :valid-to ...}]
 ```
 
 **Notes:**
 - Transaction-level `{:valid-from ... :valid-to ...}` applies to all facts in the batch
-- The 5-element per-fact form overrides the transaction-level range for that individual fact
+- A per-fact `{:valid-from ... :valid-to ...}` map (the optional 4th element) overrides the transaction-level range for that fact
 - Bounded facts model contracts, subscriptions, approvals, and any period with a known start and end
 
 ---

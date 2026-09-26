@@ -209,7 +209,7 @@ Window UDFs follow the same `:over` syntax as built-in window functions — see 
 UDF names in `:find` aggregates, `:over` window clauses, and `[(name? ?var)]` filter expressions are **not validated at parse time**. The parser records the name as an opaque identifier and defers the lookup to execution. If the name is not registered when the query runs, the executor returns an error:
 
 ```
-Error: unknown aggregate function: "delivery-score"
+Error: [INT-029] unknown aggregate function: 'delivery-score'
 ```
 
 This means you can parse and store a query string before calling `register_predicate` or `register_aggregate`. The query will execute successfully once the UDF is registered.

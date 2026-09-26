@@ -145,50 +145,30 @@ Minigraf ships native bindings for both mobile platforms via [UniFFI](https://gi
 
 | Platform | Artifact | Distribution |
 |---|---|---|
-| Android | `minigraf-android-<version>.aar` | GitHub Packages (Maven) |
-| iOS | `MinigrafKit-<version>.xcframework.zip` | Swift Package Manager |
+| Android | `io.github.project-minigraf:minigraf-android` (`.aar`) | Maven Central |
+| iOS | `MinigrafKit-<version>.xcframework.zip` | Swift Package Manager ([minigraf-swift](https://github.com/project-minigraf/minigraf-swift)) |
 
 ---
 
 #### Android (Kotlin)
 
-##### 1 — Authenticate with GitHub Packages
+##### 1 — Add the dependency
 
-GitHub Packages requires a GitHub account. Add your credentials to `~/.gradle/gradle.properties` (never commit this file):
-
-```properties
-gpr.user=YOUR_GITHUB_USERNAME
-gpr.key=YOUR_GITHUB_TOKEN
-```
-
-A token with `read:packages` scope is sufficient. Generate one at GitHub → Settings → Developer settings → Personal access tokens.
-
-##### 2 — Add the repository and dependency
-
-In your module `build.gradle.kts`:
+The AAR is published to Maven Central. In your module `build.gradle.kts`:
 
 ```kotlin
-repositories {
-    maven {
-        name = "MinigrafGitHubPackages"
-        url = uri("https://maven.pkg.github.com/project-minigraf/minigraf")
-        credentials {
-            username = providers.gradleProperty("gpr.user").orNull
-            password = providers.gradleProperty("gpr.key").orNull
-        }
-    }
-}
-
 dependencies {
-    implementation("io.github.adityamukho:minigraf-android:1.0.0")
+    implementation("io.github.project-minigraf:minigraf-android:2.0.1")
 }
 ```
 
-##### 3 — Use in Kotlin
+See [minigraf-android](https://github.com/project-minigraf/minigraf-android) for the current version.
+
+##### 2 — Use in Kotlin
 
 ```kotlin
-import io.github.adityamukho.minigraf.MiniGrafDb
-import io.github.adityamukho.minigraf.MiniGrafError
+import uniffi.minigraf_ffi.MiniGrafDb
+import uniffi.minigraf_ffi.MiniGrafError
 import org.json.JSONObject
 
 // File-backed database (persists to the app's data directory)
@@ -266,30 +246,28 @@ val rows = withContext(Dispatchers.IO) {
 
 ##### 1 — Add the package
 
-In Xcode: **File → Add Package Dependencies**, enter the repository URL:
+The Swift package lives in [minigraf-swift](https://github.com/project-minigraf/minigraf-swift).
 
-```
-https://github.com/project-minigraf/minigraf
-```
-
-Select **Up to Next Major Version** from `1.0.0`.
+In Xcode: **File → Add Package Dependencies**, enter `https://github.com/project-minigraf/minigraf-swift` and select **Up to Next Major Version** from `2.0.1`.
 
 Or add it directly to your `Package.swift`:
 
 ```swift
 // Package.swift
 dependencies: [
-    .package(url: "https://github.com/project-minigraf/minigraf", from: "1.0.0"),
+    .package(url: "https://github.com/project-minigraf/minigraf-swift", from: "2.0.1"),
 ],
 targets: [
     .target(
         name: "YourTarget",
         dependencies: [
-            .product(name: "MinigrafKit", package: "minigraf"),
+            .product(name: "MinigrafKit", package: "minigraf-swift"),
         ]
     ),
 ],
 ```
+
+Use 2.0.1 or later. Earlier semver tags in minigraf-swift point at a manifest with a placeholder checksum and do not resolve; see the [minigraf-swift README](https://github.com/project-minigraf/minigraf-swift).
 
 ##### 2 — Use in Swift
 
@@ -599,7 +577,7 @@ result = db.execute('(query [:find ?name :where [?e :person/name ?name]])')
 db.checkpoint()
 ```
 
-See [`minigraf-ffi/python/README.md`](https://github.com/project-minigraf/minigraf/blob/main/minigraf-ffi/python/README.md) for the full API reference.
+See the [minigraf-python README](https://github.com/project-minigraf/minigraf-python) for the full API reference.
 
 ---
 
@@ -622,42 +600,42 @@ const result = db.execute('(query [:find ?name :where [?e :person/name ?name]])'
 db.checkpoint();
 ```
 
-See [`minigraf-node/README.md`](https://github.com/project-minigraf/minigraf/blob/main/minigraf-node/README.md) for the full API reference.
+See the [minigraf-node README](https://github.com/project-minigraf/minigraf-node) for the full API reference.
 
 ---
 
 ## Java / JVM
 
-Minigraf for Java and Kotlin ships as `io.github.adityamukho:minigraf-jvm` on Maven Central — a fat JAR with embedded native libraries. No Rust toolchain required.
+Minigraf for Java and Kotlin ships as `io.github.project-minigraf:minigraf-jvm` on Maven Central — a fat JAR with embedded native libraries. No Rust toolchain required.
 
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("io.github.adityamukho:minigraf-jvm:1.0.0")
+    implementation("io.github.project-minigraf:minigraf-jvm:2.0.1")
 }
 ```
 
 ```kotlin
-import io.github.adityamukho.minigraf.MiniGrafDb
+import uniffi.minigraf_ffi.MiniGrafDb
 
 val db = MiniGrafDb.open("/path/to/myapp.graph")
 db.execute("""(transact [[:alice :person/name "Alice"]])""")
 val result = db.execute("""(query [:find ?name :where [?e :person/name ?name]])""")
 ```
 
-See [`minigraf-ffi/java/README.md`](https://github.com/project-minigraf/minigraf/blob/main/minigraf-ffi/java/README.md) for the full API reference including Maven coordinates and threading notes.
+See the [minigraf-java README](https://github.com/project-minigraf/minigraf-java) for the full API reference and threading notes.
 
 ---
 
 ## C FFI
 
-Minigraf for C ships as platform tarballs on GitHub Releases — a stable C header (`minigraf.h`) and prebuilt shared and static libraries. Suitable for any language with a C FFI.
+Minigraf for C ships as platform tarballs on the minigraf-c GitHub Releases — a stable C header (`minigraf.h`) and prebuilt shared and static libraries. Suitable for any language with a C FFI.
 
-Download from [GitHub Releases](https://github.com/project-minigraf/minigraf/releases):
+Download from [minigraf-c releases](https://github.com/project-minigraf/minigraf-c/releases). Assets are named `minigraf-c-<version>-<platform>` for `linux-x86_64`, `linux-aarch64`, `macos-universal2` (`.tar.gz`) and `windows-x86_64` (`.zip`):
 
 ```sh
 # Linux x86_64
-curl -L https://github.com/project-minigraf/minigraf/releases/download/v1.0.0/minigraf-c-v1.0.0-x86_64-unknown-linux-gnu.tar.gz | tar xz
+curl -L https://github.com/project-minigraf/minigraf-c/releases/download/v2.0.1/minigraf-c-v2.0.1-linux-x86_64.tar.gz | tar xz
 ```
 
 ```c
@@ -671,4 +649,4 @@ minigraf_string_free(result);
 minigraf_close(db);
 ```
 
-Memory contract mirrors SQLite: `minigraf_execute` returns a heap-allocated string; call `minigraf_string_free` to release it. See [`minigraf-c/README.md`](https://github.com/project-minigraf/minigraf/blob/main/minigraf-c/README.md) for the full API.
+Memory contract mirrors SQLite: `minigraf_execute` returns a heap-allocated string; call `minigraf_string_free` to release it. See the [minigraf-c README](https://github.com/project-minigraf/minigraf-c) for the full API.

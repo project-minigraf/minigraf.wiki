@@ -19,7 +19,7 @@ command ::= transact-cmd | retract-cmd | query-cmd | rule-cmd
 transact-cmd   ::= "(" "transact" (valid-time-map fact-vector | fact-vector) ")"
 retract-cmd    ::= "(" "retract" fact-vector ")"
 fact-vector    ::= "[" fact* "]"
-fact           ::= "[" edn-value+ "]"
+fact           ::= "[" edn-value edn-value edn-value valid-time-map? "]"
 valid-time-map ::= "{" (":valid-from" string | ":valid-to" string)* "}"
 
 (* ── Query ────────────────────────────────────────────────────────────── *)
@@ -219,9 +219,9 @@ A fact is a triple `[entity attribute value]` — optionally extended with valid
 [:alice :person/age 30]
 [:alice :friend :bob]           ;; value is an entity ref
 
-;; 5-element form: per-fact valid time override
-[:alice :employment/status :active "2023-01-01" "2024-01-01"]
-;; [entity attribute value valid-from valid-to]
+;; Optional 4th element: per-fact valid time override
+[:alice :employment/status :active {:valid-from "2023-01-01" :valid-to "2024-01-01"}]
+;; [entity attribute value {:valid-from ... :valid-to ...}]
 ```
 
 ### Value types
@@ -252,9 +252,9 @@ Entities are UUIDs internally; you can use keywords as shorthand in the REPL (th
 (transact {:valid-from "2023-01-01" :valid-to "2024-06-30"}
           [[:alice :employment/status :active]])
 
-;; Per-fact valid time override (5-element vector)
-(transact [[:alice :employment/status :active "2023-01-01" "2024-01-01"]
-           [:alice :employment/status :contractor "2024-01-01" "2025-01-01"]])
+;; Per-fact valid time override (4th element map; overrides a transaction-level map)
+(transact [[:alice :employment/status :active {:valid-from "2023-01-01" :valid-to "2024-01-01"}]
+           [:alice :employment/status :contractor {:valid-from "2024-01-01" :valid-to "2025-01-01"}]])
 ```
 
 Valid-time values are ISO 8601 strings (`"2024-01-15"` or `"2024-01-15T10:00:00Z"`). Omitting `:valid-to` leaves it open-ended (valid forever).
@@ -451,7 +451,7 @@ Negation uses stratified evaluation (Datalog^¬). The rule dependency graph is a
 ;; This is REJECTED — negative cycle: p not→ q, q not→ p
 (rule [(p ?x) (not (q ?x))])
 (rule [(q ?x) (not (p ?x))])
-;; Error: unstratifiable: predicate 'p' is involved in a negative cycle through 'q'
+;; Error: [INT-054] unstratifiable: predicate 'q' is involved in a negative cycle through 'p'
 ```
 
 ---
@@ -799,6 +799,8 @@ Rules define named relations that can be used in queries. They support recursion
         :where (reachable :node-a ?dest)])
 ```
 
+A rule invocation takes one or two arguments, for example `(tagged ?e)` or `(reachable ?a ?b)`. An invocation with more arguments fails at query time with `INT-028`.
+
 Rules use semi-naive fixed-point evaluation. Cycles in the graph are handled correctly — the evaluator converges on the fixed point without infinite loops.
 
 When a query binds at least one argument to a recursive rule, Minigraf automatically applies **magic sets rewriting** — the query is rewritten top-down to propagate bound values into the recursion, avoiding full-relation scans. No user action is required; the optimisation is transparent. Note: mutual recursion through negation is not rewritten and falls back to bottom-up evaluation.
@@ -908,6 +910,7 @@ Multi-line input is supported — press Enter on an incomplete expression to con
 - **Max fact size (file-backed)**: 4 080 serialised bytes per fact. Facts that exceed this are rejected at insertion with a clear error. In-memory databases have no limit.
 - **Entities**: UUIDs internally; keywords in the REPL resolve to stable per-session UUIDs.
 - **Timestamps**: UTC only (`"2024-01-15T10:00:00Z"` or date-only `"2024-01-15"`).
+- **Rule arity**: rule invocations take one or two arguments (`INT-028` otherwise).
 - **Stratified negation** (`not` / `not-join`) supported.
 - **Scalar aggregation** (`count`, `count-distinct`, `sum`, `sum-distinct`, `min`, `max`, `:with`) supported.
 - **Arithmetic & predicate expressions** (`[(< ?v 100)]`, `[(+ ?a ?b) ?c]`, string/type predicates) supported.

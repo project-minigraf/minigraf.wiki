@@ -10,6 +10,10 @@ src/
 ├── repl.rs                     — interactive Datalog REPL console
 ├── temporal.rs                 — UTC timestamp parsing (avoids chrono CVE GHSA-wcg3-cvx6-7396)
 ├── wal.rs                      — write-ahead log: WalWriter, WalReader, CRC32 entries
+├── error.rs                    — structured error codes: MinigrafError, ErrorCategory, ErrorCode registry (PRS/QRY/STG/WAL/API/INT); matches docs/ERROR_REFERENCE.md
+├── browser/                    — browser WASM backend (`browser` feature)
+│   ├── buffer.rs               — BrowserBufferBackend: in-memory pages with dirty-page tracking
+│   └── indexeddb.rs            — IndexedDB persistence for the browser backend
 ├── graph/
 │   ├── types.rs                — Fact, Value, EntityId, Attribute, VALID_TIME_FOREVER
 │   └── storage.rs              — FactStorage: in-memory EAV store with temporal query methods
@@ -18,6 +22,7 @@ src/
 │   ├── executor.rs             — query executor with temporal filtering, not/not-join post-filters, eval_expr/is_truthy, apply_post_processing (aggregation + window)
 │   ├── functions.rs            — FunctionRegistry: string-keyed aggregate/window/predicate registry; AggregateDesc, AggState, WindowOps; AggImpl discriminator (Builtin(WindowOps) vs Udf(UdfOps)); UdfOps (type-erased init/step/finalise closures via Box<dyn Any + Send>); PredicateDesc (Arc<dyn Fn(&Value) -> bool + Send + Sync>); register_aggregate / register_predicate / register_builtin_aggregate; all built-in aggregates registered at startup
 │   ├── matcher.rs              — pattern matching engine with variable unification
+│   ├── magic_sets.rs           — magic-sets rewriting for demand-driven recursive rules (not applied to rules with not/not-join)
 │   ├── evaluator.rs            — RecursiveEvaluator + StratifiedEvaluator + evaluate_not_join + apply_expr_clauses_in_evaluator
 │   ├── stratification.rs       — DependencyGraph, stratify(): negative edges + cycle detection
 │   ├── rules.rs                — RuleRegistry: thread-safe rule management; stratify() on register
@@ -35,18 +40,22 @@ src/
     └── backend/
         ├── file.rs             — FileBackend: single .graph file, cross-platform
         ├── memory.rs           — MemoryBackend: in-memory backend for testing
-        └── indexeddb.rs        — browser WASM backend: IndexedDbBackend, page-granular (Phase 8.1a ✅)
+        └── fault_inject.rs     — FaultInjectingBackend: injects I/O errors for durability tests (test builds only)
 ```
 
-### Workspace crates (cross-platform, Phase 8)
+### Language bindings (separate repositories)
 
-```
-minigraf-ffi/src/lib.rs    — UniFFI bindings: MiniGrafDb, MiniGrafError (Android, iOS, Python, Java)
-minigraf-c/src/lib.rs      — C FFI: cdylib + staticlib; minigraf.h via cbindgen
-minigraf-node/src/lib.rs   — Node.js bindings via napi-rs: MiniGrafDb class
-minigraf-wasm/             — wasm-pack output: @minigraf/browser npm package (IndexedDB-backed)
-minigraf-wasi/             — @minigraf/wasi npm package: ESM loader, TypeScript declarations
-```
+The bindings moved out of this repository in #231. Each one has its own repository and release pipeline, and is rebuilt when a new `minigraf` crate is published.
+
+| Repository | Contents |
+|---|---|
+| [minigraf-python](https://github.com/project-minigraf/minigraf-python) | UniFFI bindings, `minigraf` on PyPI |
+| [minigraf-java](https://github.com/project-minigraf/minigraf-java) | UniFFI bindings, `io.github.project-minigraf:minigraf-jvm` on Maven Central |
+| [minigraf-android](https://github.com/project-minigraf/minigraf-android) | UniFFI bindings, `io.github.project-minigraf:minigraf-android` on Maven Central |
+| [minigraf-swift](https://github.com/project-minigraf/minigraf-swift) | UniFFI bindings, `MinigrafKit` xcframework via Swift Package Manager |
+| [minigraf-node](https://github.com/project-minigraf/minigraf-node) | napi-rs bindings, `minigraf` on npm |
+| [minigraf-wasm](https://github.com/project-minigraf/minigraf-wasm) | `@minigraf/browser` and `@minigraf/wasi` on npm |
+| [minigraf-c](https://github.com/project-minigraf/minigraf-c) | C FFI (cdylib + staticlib, `minigraf.h` via cbindgen) |
 
 ---
 
@@ -117,7 +126,7 @@ Each index entry is a `FactRef { page_id, slot_index }` — a pointer to the fac
 
 #### Index key layout — changes in v3.0.0
 
-> **Goes live in v3.0.0** (merged in #377; not in any v2.x release). v2.x keeps the v7 layout below.
+> **Goes live in v3.0.0.** Implemented on the long-lived `v3` branch (#377). It is not on `main` (#378 moved it off) and not in any v2.x release. v2.x keeps the v7 layout below.
 
 In v2.x (format v7), `EavtKey` and `AevtKey` carry no value, so two values of one attribute written in the same transaction share a key. Reads can then return only one of them, and entity-bound and attribute-bound queries can disagree about which one (#371, #287). From v3.0.0 (format v8), each key identifies exactly one fact:
 
@@ -179,7 +188,7 @@ Index pages (after fact pages): proper on-disk B+tree nodes (btree_v6.rs)
 
 ### File format v8 — goes live in v3.0.0
 
-> **Not in any v2.x release.** Merged in #377 for the v3.0.0 milestone. Until v3.0.0 ships, the current format is v7 as described above.
+> **Not in any v2.x release.** Implemented on the `v3` branch (#377) for the v3.0.0 milestone. Until v3.0.0 ships, the current format is v7 as described above.
 
 - **Layout:** same 84-byte header and page layout as v7. Only the `version` field (8) and the index key encoding (see [Index key layout](#index-key-layout--changes-in-v300)) differ. Fact pages are byte-identical.
 - **Supported formats:** v3.0.0 reads **v7 and v8 only** (`MIN_FORMAT_VERSION = 7`, `FORMAT_VERSION = 8`).

@@ -88,7 +88,7 @@ All branches of an `or` must introduce the **same set of new variable names**. A
 ; ERROR — branches introduce different new variables
 (or [?order :order/status ?s1]
     [?order :order/status ?s2])
-; → Error: all branches of (or ...) must introduce the same set of new variables
+; → Error: [PRS-057] all branches of (or ...) must introduce the same set of new variables
 
 ; OK — both branches introduce the same new variable ?s
 (or [?order :order/status ?s]
@@ -234,7 +234,7 @@ Every variable listed in `[join-vars]` must already be bound by clauses that app
                  [?item :order-item/order :clara-order-1]
                  [?item :order-item/order :clara-order-2])
                [?item :order-item/product ?p]])
-; → Error: or-join join variable ?item is not bound before the or-join clause
+; → Error: [INT-018] join variable ?item in (or-join ...) is not bound by any earlier clause
 
 ; OK — ?item is bound by a preceding clause
 (query [:find ?product-name

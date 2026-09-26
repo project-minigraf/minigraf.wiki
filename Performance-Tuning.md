@@ -111,8 +111,8 @@ expressed as a rule starts from an empty binding and expands O(N).
 (query [:find ?e :where (or [?e :tag :a] [?e :tag :b])])
 
 ; O(N) — equivalent rule body
-(rule [(tagged ?e)] [?e :tag :a])
-(rule [(tagged ?e)] [?e :tag :b])
+(rule [(tagged ?e) [?e :tag :a]])
+(rule [(tagged ?e) [?e :tag :b]])
 (query [:find ?e :where (tagged ?e)])
 ```
 
@@ -172,20 +172,27 @@ Recursive rules use semi-naive fixed-point iteration. Each iteration extends the
 hop; deep chains require many iterations over growing intermediate tables. From benchmark data:
 depth-10 chain = 2.75ms; depth-100 chain = 16s.
 
-Where possible, bound the depth explicitly, or use `max_derived_facts` as a backstop.
+Where possible, bound the depth explicitly, or use `:max-derived-facts` as a backstop. Rule
+invocations take one or two arguments, so a depth counter cannot be passed as a third argument.
+Bound the depth by writing one rule per hop instead.
 
 ```datalog
 ; Unbounded — can be very slow on deep graphs
-(rule [(reachable ?a ?b)] [?a :edge ?b])
-(rule [(reachable ?a ?b)] [?a :edge ?mid] (reachable ?mid ?b))
+(rule [(reachable ?a ?b) [?a :edge ?b]])
+(rule [(reachable ?a ?b) [?a :edge ?mid] (reachable ?mid ?b)])
 
-; Bounded — stops at depth 5
-(rule [(reachable-5 ?a ?b 0)] [?a :edge ?b])
-(rule [(reachable-5 ?a ?b ?d)]
-      [?a :edge ?mid]
-      (reachable-5 ?mid ?b ?prev)
-      [(+ ?prev 1) ?d]
-      [(< ?d 5)])
+; Bounded — at most 3 hops, one rule per depth
+(rule [(hop-1 ?a ?b) [?a :edge ?b]])
+(rule [(hop-2 ?a ?b) [?a :edge ?mid] (hop-1 ?mid ?b)])
+(rule [(hop-3 ?a ?b) [?a :edge ?mid] (hop-2 ?mid ?b)])
+(rule [(within-3 ?a ?b) (hop-1 ?a ?b)])
+(rule [(within-3 ?a ?b) (hop-2 ?a ?b)])
+(rule [(within-3 ?a ?b) (hop-3 ?a ?b)])
+
+; Backstop for an unbounded rule: cap derived facts for this query only
+(query [:find ?b
+        :where (reachable :a ?b)
+        :max-derived-facts 100000])
 ```
 
 ---
