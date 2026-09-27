@@ -2,6 +2,8 @@
 
 Minigraf is designed for three primary deployment targets: AI agents, mobile apps, and WASM/browser. All three benefit from the same core properties — single-file, embedded, zero-configuration, bi-temporal.
 
+**Support tiers.** The Rust crate and the Python binding are **Tier 1**: fully tested and released with every core release. Node.js, browser WASM, WASI, Java/JVM, Android, Swift and C are **Tier 2 (experimental)**: built and smoke-tested, released on a best-effort schedule. Tier 1 platforms are Linux (ext4, xfs), macOS (APFS) and Windows (NTFS) on local disk. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers) and, before adopting, the [known issues in the current release](https://github.com/project-minigraf/minigraf/issues/421).
+
 ---
 
 ## AI Agents
@@ -152,6 +154,8 @@ Minigraf ships native bindings for both mobile platforms via [UniFFI](https://gi
 
 #### Android (Kotlin)
 
+> **Support tier 2 (experimental).** Built and smoke-tested, released on a best-effort schedule, possibly after the core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
+
 ##### 1 — Add the dependency
 
 The AAR is published to Maven Central. In your module `build.gradle.kts`:
@@ -243,6 +247,8 @@ val rows = withContext(Dispatchers.IO) {
 ---
 
 #### iOS (Swift)
+
+> **Support tier 2 (experimental).** Built and smoke-tested, released on a best-effort schedule, possibly after the core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 
 ##### 1 — Add the package
 
@@ -375,6 +381,8 @@ Browser apps built on a local-first architecture face the same eventual-consiste
 - **Collaborative local-first tools** — Each browser tab or user session carries its own `.graph` file as the local replica; application layer handles sync
 
 ### Integration (Phase 8)
+
+> **Support tier 2 (experimental).** Built and smoke-tested, released on a best-effort schedule, possibly after the core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 
 Two distinct WASM targets:
 
@@ -560,6 +568,8 @@ Although the browser backend stores data as page-granular IndexedDB records inte
 
 ## Python
 
+> **Support tier 1.** Fully tested and released with every core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
+
 Minigraf for Python ships as `minigraf` on PyPI with pre-built wheels for Linux x86_64/aarch64, macOS universal2, and Windows x86_64. No Rust toolchain required.
 
 ```sh
@@ -582,6 +592,8 @@ See the [minigraf-python README](https://github.com/project-minigraf/minigraf-py
 ---
 
 ## Node.js / TypeScript
+
+> **Support tier 2 (experimental).** Built and smoke-tested, released on a best-effort schedule, possibly after the core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 
 Minigraf for Node.js ships as `minigraf` on npm — a native addon (not WASM) with pre-built binaries. No build step required.
 
@@ -606,6 +618,8 @@ See the [minigraf-node README](https://github.com/project-minigraf/minigraf-node
 
 ## Java / JVM
 
+> **Support tier 2 (experimental).** Built and smoke-tested, released on a best-effort schedule, possibly after the core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
+
 Minigraf for Java and Kotlin ships as `io.github.project-minigraf:minigraf-jvm` on Maven Central — a fat JAR with embedded native libraries. No Rust toolchain required.
 
 ```kotlin
@@ -628,6 +642,8 @@ See the [minigraf-java README](https://github.com/project-minigraf/minigraf-java
 ---
 
 ## C FFI
+
+> **Support tier 2 (experimental).** Built and smoke-tested, released on a best-effort schedule, possibly after the core release. See [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers).
 
 Minigraf for C ships as platform tarballs on the minigraf-c GitHub Releases — a stable C header (`minigraf.h`) and prebuilt shared and static libraries. Suitable for any language with a C FFI.
 

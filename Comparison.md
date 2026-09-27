@@ -14,7 +14,10 @@
 | **Prepared Statements** | ✅ `$slot` temporal bind tokens (v0.18.0) | ⚠️ Limited | ❌ No | ✅ Yes | ✅ Yes |
 | **Rust** | ✅ Yes | ❌ Clojure | ✅ Yes | ❌ Java | ❌ C |
 | **WASM Ready** | ✅ Yes (browser, WASI) | ❌ No | ⚠️ Limited | ❌ No | ✅ Yes |
-| **Platform support** | Native, WASM, WASI, Android, iOS, Python, Node.js, Java, C | JVM only | Native, WASM (limited) | JVM only | Native, WASM |
+| **Platform support** | Tier 1: Rust, Python. Tier 2 (experimental): WASM, WASI, Android, iOS, Node.js, Java, C | JVM only | Native, WASM (limited) | JVM only | Native, WASM |
+| **Maturity** | Young (v1.0 in 2026). Known data-integrity issues on v2.x, fixed in v3.0.0 | Mature | Pre-1.0 | Mature | Decades of production use |
+
+Minigraf's bindings are split into [support tiers](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md#support-tiers). Before adopting v2.x, read the [known issues in the current release](https://github.com/project-minigraf/minigraf/issues/421).
 
 ---
 
