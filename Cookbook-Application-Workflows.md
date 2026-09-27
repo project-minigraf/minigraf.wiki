@@ -41,6 +41,8 @@ where the native API is required; all other recipes use the Datalog REPL syntax.
 - Store the tx-count alongside decisions: `(transact [[:decision-42 :decision/belief-tx 1]])` — use it later as the `:as-of` handle for audits
 - One `.graph` file per agent instance; each agent's memory is private (see Recipe 9)
 
+**Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IFtbOmFnZW50LXNlc3Npb24tMSA6YmVsaWVmL3NreS1jb2xvciAiYmx1ZSJdXSkKKHJldHJhY3QgW1s6YWdlbnQtc2Vzc2lvbi0xIDpiZWxpZWYvc2t5LWNvbG9yICJibHVlIl1dKQoodHJhbnNhY3QgW1s6YWdlbnQtc2Vzc2lvbi0xIDpiZWxpZWYvc2t5LWNvbG9yICJyZWQiXV0p&title=Store%2C+update%2C+and+retract+beliefs&vt=any&e=:agent-session-1&view=map)
+
 ---
 
 ### Recipe 2 — Audit a past decision
@@ -68,6 +70,8 @@ where the native API is required; all other recipes use the Datalog REPL syntax.
 - `:as-of 7` freezes the database to what was known after tx 7 — this is the agent's exact knowledge state at decision time
 - Combine with `:valid-at` to also restrict which real-world facts were considered valid at that moment
 - The tx-count stored in `:decision/made-at-tx` is the durable link between a decision record and its knowledge context
+
+**Visualize:** [See a similar audit in the time travel visualizer: what an agent believed when it made a recommendation →](https://project-minigraf.github.io/minigraf-visualizer/#sample=agent-memory&tx=3&vt=any&e=:user-ana)
 
 ---
 
@@ -172,6 +176,8 @@ The two layers serve complementary roles:
 - `valid-from "2025-06-01"` reflects when the measurement was *taken*, not when the device synced — this is valid-time modeling
 - This pattern works identically whether the device was online or offline when recording; Minigraf does not distinguish
 
+**Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyNS0wNi0wMSJ9CiAgICAgICAgICBbWzp1c2VyIDpoZWFsdGgvd2VpZ2h0LWtnIDgyLjVdXSkKKHJldHJhY3QgW1s6dXNlciA6aGVhbHRoL3dlaWdodC1rZyA4Mi41XV0pCih0cmFuc2FjdCB7OnZhbGlkLWZyb20gIjIwMjUtMDYtMDEifQogICAgICAgICAgW1s6dXNlciA6aGVhbHRoL3dlaWdodC1rZyA4MC41XV0p&title=Record+facts+offline%2C+correct+on+sync&vt=any&e=:user&view=map)
+
 ---
 
 ### Recipe 6 — Detect what changed since last sync
@@ -238,6 +244,8 @@ The two layers serve complementary roles:
 - Model blocking as `:task/blocks` (A blocks B = B cannot start until A completes)
 - The recursive rule finds all transitive dependents; Minigraf detects fixed points and terminates safely on cycles
 - Add a `:task/status` attribute and filter with `(not [?t :task/status :complete])` to find only currently-blocked tasks
+
+**Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IFtbOnRhc2stYSA6dGFzay9uYW1lICJEZXNpZ24gQVBJIl0KICAgICAgICAgICBbOnRhc2stYiA6dGFzay9uYW1lICJJbXBsZW1lbnQgZW5kcG9pbnQiXQogICAgICAgICAgIFs6dGFzay1jIDp0YXNrL25hbWUgIldyaXRlIHRlc3RzIl0KICAgICAgICAgICBbOnRhc2stZCA6dGFzay9uYW1lICJEZXBsb3kiXQogICAgICAgICAgIFs6dGFzay1hIDp0YXNrL2Jsb2NrcyA6dGFzay1iXQogICAgICAgICAgIFs6dGFzay1iIDp0YXNrL2Jsb2NrcyA6dGFzay1jXQogICAgICAgICAgIFs6dGFzay1iIDp0YXNrL2Jsb2NrcyA6dGFzay1kXV0pCihydWxlIFsoYmxvY2tlZC1ieSA_YmxvY2tlciA_YmxvY2tlZCkKICAgICAgIFs_YmxvY2tlciA6dGFzay9ibG9ja3MgP2Jsb2NrZWRdXSkKKHJ1bGUgWyhibG9ja2VkLWJ5ID9ibG9ja2VyID9ibG9ja2VkKQogICAgICAgWz9ibG9ja2VyIDp0YXNrL2Jsb2NrcyA_bWlkXQogICAgICAgKGJsb2NrZWQtYnkgP21pZCA_YmxvY2tlZCldKQ&title=Task+DAG&vt=any)
 
 ---
 

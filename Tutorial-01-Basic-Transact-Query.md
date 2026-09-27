@@ -97,6 +97,8 @@ The variable `?item` appears in multiple clauses. The engine constrains all thos
 
 `retract` marks each listed fact as `asserted = false`. The original facts are not deleted — they remain in history and are visible via time-travel queries (covered in [Section 2: `:as-of`](Tutorial-02-As-Of) and [Section 3: `:valid-at`](Tutorial-03-Valid-At)). The current view of the database shows only net-asserted facts, so the cable line item disappears from queries.
 
+**Visualize:** [see tx 5 in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#sample=corestore-tutorial&tx=5&e=:alice-order-1-item-2) The retracted facts show in red. Press ← to see the order before the retraction.
+
 ## What's in Alice's order now?
 
 Re-run the same query from the previous section:

@@ -37,6 +37,7 @@ a one-line problem statement, the Datalog (or Rust API where needed), and brief 
 ## Pages
 
 - **[Datalog Reference](Datalog-Reference)** — Complete syntax reference: facts, queries, recursive rules, bi-temporal operators, value types, and the EDN command syntax
+- **[Time travel visualizer](https://project-minigraf.github.io/minigraf-visualizer/)** — Browser app that draws a database's history over transaction time and valid time. Cookbook recipes and tutorial sections link to it with their data already loaded.
 - **[Architecture](Architecture)** — Module structure, EAV data model, file format (v7), WAL layout, storage internals, and cross-platform workspace crates
 - **[Use Cases](Use-Cases)** — Detailed guides for the three primary deployment targets: AI agents, mobile apps, and WASM/browser
 - **[Comparison](Comparison)** — Side-by-side comparison with XTDB, Cozo, Datomic, GraphLite, petgraph, IndraDB, SurrealDB, and time-series databases; temporal vs. time-series explainer
@@ -65,4 +66,5 @@ a one-line problem statement, the Datalog (or Rust API where needed), and brief 
 - [BENCHMARKS.md](https://github.com/project-minigraf/minigraf/blob/main/docs/BENCHMARKS.md)
 - [PHILOSOPHY.md](https://github.com/project-minigraf/minigraf/blob/main/PHILOSOPHY.md)
 - [CONTRIBUTING.md](https://github.com/project-minigraf/minigraf/blob/main/CONTRIBUTING.md)
+- **[Time travel visualizer](https://project-minigraf.github.io/minigraf-visualizer/)** — See Minigraf's bi-temporal history in your browser
 - **[Demo: Temporal Reasoning](https://github.com/adityamukho/temporal_reasoning)** — Working AI agent using Minigraf's bi-temporal model

@@ -28,6 +28,7 @@
 - [Datalog Reference](Datalog-Reference)
 - [Architecture](Architecture)
 - [Use Cases](Use-Cases)
+- [Time travel visualizer ↗](https://project-minigraf.github.io/minigraf-visualizer/)
 - [Comparison](Comparison)
 - [Learning Resources](Learning-Resources)
 - [Performance Tuning](Performance-Tuning)

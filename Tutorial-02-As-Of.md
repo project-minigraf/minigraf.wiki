@@ -105,6 +105,8 @@ tx 8  :laptop-pro :product/price 1259  (asserted)
 
 `:as-of N` draws a vertical line at tx N and shows only facts that are net-asserted up to that point.
 
+**Visualize:** [see this timeline in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#sample=corestore-tutorial&tx=6&vt=any&e=:laptop-pro&view=map) It opens at tx 6, where $1,299 is still the price. Press → to step through the price drop in tx 7 and tx 8.
+
 ---
 
 ## `:as-of` beyond the latest transaction

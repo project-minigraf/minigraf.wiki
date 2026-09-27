@@ -25,6 +25,8 @@ in [Audit and Time-Travel Idioms](Cookbook-Time-Travel).
 - The default query filter (no `:valid-at`) returns these facts as long as they have not been retracted
 - Use this for simple current-state storage: contact info, settings, labels — anything that becomes true "now"
 
+**Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IFtbOmFsaWNlIDpwZXJzb24vZW1haWwgImFsaWNlQGV4YW1wbGUuY29tIl1dKQ&title=Point-in-time+facts&e=:alice&view=map)
+
 ---
 
 ## Recipe 2 — Bounded facts (known start and end)
@@ -48,6 +50,8 @@ in [Audit and Time-Travel Idioms](Cookbook-Time-Travel).
 - A per-fact `{:valid-from ... :valid-to ...}` map (the optional 4th element) overrides the transaction-level range for that fact
 - Bounded facts model contracts, subscriptions, approvals, and any period with a known start and end
 
+**Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyNC0wMS0wMSIgOnZhbGlkLXRvICIyMDI0LTEyLTMxIn0KICAgICAgICAgIFtbOmNvbnRyYWN0LTk5IDpjb250cmFjdC9zdGF0dXMgOmFjdGl2ZV0KICAgICAgICAgICBbOmNvbnRyYWN0LTk5IDpjb250cmFjdC9ob2xkZXIgOmFsaWNlXV0pCih0cmFuc2FjdCBbWzpwb2xpY3ktYSA6cG9saWN5L3N0YXR1cyA6YWN0aXZlIHs6dmFsaWQtZnJvbSAiMjAyNC0wMS0wMSIgOnZhbGlkLXRvICIyMDI0LTA2LTMwIn1dCiAgICAgICAgICAgWzpwb2xpY3ktYiA6cG9saWN5L3N0YXR1cyA6YWN0aXZlIHs6dmFsaWQtZnJvbSAiMjAyNC0wMy0wMSIgOnZhbGlkLXRvICIyMDI0LTEyLTMxIn1dXSk&title=Bounded+facts&vt=2024-04-01&view=map)
+
 ---
 
 ## Recipe 3 — Open-ended current facts (known start, no end)
@@ -70,6 +74,8 @@ in [Audit and Time-Travel Idioms](Cookbook-Time-Travel).
 - Omitting `:valid-to` leaves the fact open-ended (valid forever from `valid-from`)
 - The default query filter (no `:valid-at`) returns facts where `valid-from ≤ now`; an open-ended fact set in the past is visible
 - To close this fact when the situation changes, use Recipe 7
+
+**Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMy0wNi0wMSJ9CiAgICAgICAgICBbWzphbGljZSA6d29ya3MtYXQgOnN0YXJ0dXBjb11dKQ&title=Open-ended+current+facts&e=:alice&view=map)
 
 ---
 
@@ -104,6 +110,8 @@ in [Audit and Time-Travel Idioms](Cookbook-Time-Travel).
 - The re-asserted fact carries the **same `valid-from`** as the original — this is what makes it retroactive
 - The full audit trail (wrong value at tx 1, correction at tx 3) is always preserved and queryable
 
+**Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyNC0wMS0wMSJ9CiAgICAgICAgICBbWzphbGljZSA6c2FsYXJ5IDc1MDAwXV0pCihyZXRyYWN0IFtbOmFsaWNlIDpzYWxhcnkgNzUwMDBdXSkKKHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyNC0wMS0wMSJ9CiAgICAgICAgICBbWzphbGljZSA6c2FsYXJ5IDgwMDAwXV0p&title=Retroactive+correction&tx=3&vt=any&e=:alice&view=map)
+
 ---
 
 ## Recipe 5 — Future-dated assertion
@@ -131,6 +139,8 @@ in [Audit and Time-Travel Idioms](Cookbook-Time-Travel).
 - Useful for scheduling promotions, pre-approvals, contract renewals, and "effective date" workflows
 - To list all future-dated facts: query with `:valid-at :any-valid-time` and filter `[(> ?vf <now-ms>)]` using `:db/valid-from`
 
+**Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyNi0wMS0wMSJ9CiAgICAgICAgICBbWzphbGljZSA6dGl0bGUgOnNlbmlvci1lbmdpbmVlcl1dKQ&title=Future-dated+assertion&vt=2026-01-01&e=:alice&view=map)
+
 ---
 
 ## Recipe 6 — Modeling overlapping valid periods
@@ -156,6 +166,8 @@ in [Audit and Time-Travel Idioms](Cookbook-Time-Travel).
 - To enforce "at most one active value at a time", validate at the application layer before transacting
 - Use `:valid-at :any-valid-time` to see all periods including non-overlapping historical ones
 
+**Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyNC0wMS0wMSIgOnZhbGlkLXRvICIyMDI0LTA2LTMwIn0KICAgICAgICAgIFtbOmFsaWNlIDpyb2xlIDpwcm9qZWN0LWxlYWRdXSkKKHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyNC0wMy0wMSJ9CiAgICAgICAgICBbWzphbGljZSA6cm9sZSA6dGVjaG5pY2FsLWFkdmlzb3JdXSk&title=Overlapping+valid+periods&vt=2024-04-15&e=:alice&view=map)
+
 ---
 
 ## Recipe 7 — Closing an open-ended fact
@@ -177,6 +189,8 @@ in [Audit and Time-Travel Idioms](Cookbook-Time-Travel).
 - Retract + re-assert is the correct pattern; the original open-ended fact is preserved in history (visible via `:as-of <tx before retraction>`)
 - The re-asserted fact carries the **original `valid-from`** so the full employment period (2023-06-01 to 2025-12-31) is correctly modeled
 - Follow immediately with a new open-ended fact if Alice starts a new role: `(transact {:valid-from "2026-01-15"} [[:alice :works-at :nextcorp]])`
+
+**Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMy0wNi0wMSJ9CiAgICAgICAgICBbWzphbGljZSA6d29ya3MtYXQgOnN0YXJ0dXBjb11dKQoocmV0cmFjdCBbWzphbGljZSA6d29ya3MtYXQgOnN0YXJ0dXBjb11dKQoodHJhbnNhY3Qgezp2YWxpZC1mcm9tICIyMDIzLTA2LTAxIiA6dmFsaWQtdG8gIjIwMjUtMTItMzEifQogICAgICAgICAgW1s6YWxpY2UgOndvcmtzLWF0IDpzdGFydHVwY29dXSk&title=Closing+an+open-ended+fact&tx=3&e=:alice&view=map)
 
 ---
 
@@ -205,6 +219,8 @@ in [Audit and Time-Travel Idioms](Cookbook-Time-Travel).
 - **Error correction:** preserve the original `valid-from` in the replacement; the wrong value was never correct in the real world
 - **Lifecycle end:** close the fact at the real-world end date; assert a new fact for the new period
 - Both preserve the full history of what was recorded and when; `:as-of` lets you see the database state before either change
+
+**Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyNC0wMS0wMSJ9IFtbOmFsaWNlIDpzYWxhcnkgNzUwMDBdXSkKKHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMy0wNi0wMSJ9IFtbOmFsaWNlIDp3b3Jrcy1hdCA6c3RhcnR1cGNvXV0pCihyZXRyYWN0IFtbOmFsaWNlIDpzYWxhcnkgNzUwMDBdXSkKKHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyNC0wMS0wMSJ9ICA7OyBzYW1lIHN0YXJ0IGRhdGUgYXMgdGhlIHdyb25nIGZhY3QKICAgICAgICAgIFtbOmFsaWNlIDpzYWxhcnkgODAwMDBdXSkKKHJldHJhY3QgW1s6YWxpY2UgOndvcmtzLWF0IDpzdGFydHVwY29dXSkKKHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMy0wNi0wMSIgOnZhbGlkLXRvICIyMDI1LTEyLTMxIn0KICAgICAgICAgIFtbOmFsaWNlIDp3b3Jrcy1hdCA6c3RhcnR1cGNvXV0pCih0cmFuc2FjdCB7OnZhbGlkLWZyb20gIjIwMjYtMDEtMTUifQogICAgICAgICAgW1s6YWxpY2UgOndvcmtzLWF0IDpuZXh0Y29ycF1dKQ&title=Correction+vs.+lifecycle+end&vt=any&e=:alice&view=map)
 
 ---
 

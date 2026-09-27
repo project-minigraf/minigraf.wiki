@@ -58,6 +58,8 @@ This opens `corestore.graph` (created above) and drops you into an interactive s
 
 `tx_count` increments once per `transact` or `retract` call — never on queries. The tutorial sections must be run in order for `:as-of N` examples to produce the results shown. If you run extra transacts between sections (for example, to experiment), your tx_count will be higher than expected and the time-travel examples will not match. If that happens, the simplest fix is to delete `corestore.graph` and re-run the load command above.
 
+**Visualize:** you can also explore this dataset without installing anything. The [time travel visualizer](https://project-minigraf.github.io/minigraf-visualizer/#sample=corestore-tutorial&tx=3) has it as a sample, with every write from sections 1 to 3 already applied and the same transaction numbers as the text. It opens at tx 3, right after setup.
+
 ## Tutorial sections
 
 | Section | Topic |

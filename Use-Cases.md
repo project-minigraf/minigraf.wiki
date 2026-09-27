@@ -25,6 +25,8 @@ Because every fact carries both a *transaction time* (when it was recorded) and 
 ;; => "blue"
 ```
 
+**Visualize:** [open this example at tx 1 in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IFtbOmFnZW50IDpiZWxpZWYvc2t5LWNvbG9yICJibHVlIl1dKQoocmV0cmFjdCBbWzphZ2VudCA6YmVsaWVmL3NreS1jb2xvciAiYmx1ZSJdXSkKKHRyYW5zYWN0IFtbOmFnZW50IDpiZWxpZWYvc2t5LWNvbG9yICJyZWQiXV0p&title=Agent+belief+correction&tx=1&vt=any&e=:agent&view=map) Press → to step through the correction. For a larger example, see [the agent memory sample](https://project-minigraf.github.io/minigraf-visualizer/#sample=agent-memory&tx=3&vt=any&e=:user-ana): what an agent believed when it made a recommendation, and the correction that followed.
+
 ### Use cases
 
 - **Agent memory with provenance** — Store what an agent believes, retract and correct without losing history, replay past states to audit decisions

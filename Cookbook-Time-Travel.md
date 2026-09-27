@@ -37,6 +37,8 @@ axes (transaction time and valid time) support point-in-time queries independent
 - Each `(transact [...])` increments the counter once regardless of how many facts it contains
 - `:valid-at :any-valid-time` suppresses the default valid-time filter; omit it only if your facts carry explicit valid-time ranges that you want applied
 
+**Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IFtbOmNmZyA6YXBwL21heC1jb25uIDEwXV0pCih0cmFuc2FjdCBbWzpjZmcgOmFwcC9tYXgtY29ubiA1MF1dKQoodHJhbnNhY3QgW1s6Y2ZnIDphcHAvbWF4LWNvbm4gMTAwXV0p&title=Transaction-time+snapshot&tx=1&vt=any&e=:cfg&view=map)
+
 ---
 
 ### Recipe 2 — Transaction-time snapshot by wall-clock time
@@ -85,6 +87,8 @@ axes (transaction time and valid time) support point-in-time queries independent
 - Omitting `:valid-at` returns only facts currently valid (`valid-to = forever` and `valid-from ≤ now`)
 - `:valid-at :any-valid-time` returns all facts regardless of valid-time — use this when you need the full history
 
+**Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMC0wMS0wMSIgOnZhbGlkLXRvICIyMDIzLTA2LTAxIn0KICAgICAgICAgIFtbOmFsaWNlIDp3b3Jrcy1hdCA6dGVjaGNvcnBdXSkKKHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMy0wNi0wMSJ9CiAgICAgICAgICBbWzphbGljZSA6d29ya3MtYXQgOnN0YXJ0dXBjb11dKQ&title=Valid-time+snapshot&vt=2021-07-01&e=:alice&view=map)
+
 ---
 
 ### Recipe 4 — Bi-temporal snapshot
@@ -111,6 +115,8 @@ axes (transaction time and valid time) support point-in-time queries independent
 - `:as-of` controls what was *recorded*; `:valid-at` controls what was *true in the real world*
 - Use this for auditing decisions: "what information did we have available when we made choice X?"
 - Both axes are fully independent; combining them narrows the result to the intersection
+
+**Visualize:** [Open Recipe 3's data at `:as-of 1`, `:valid-at 2024-01-01` in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMC0wMS0wMSIgOnZhbGlkLXRvICIyMDIzLTA2LTAxIn0KICAgICAgICAgIFtbOmFsaWNlIDp3b3Jrcy1hdCA6dGVjaGNvcnBdXSkKKHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMy0wNi0wMSJ9CiAgICAgICAgICBbWzphbGljZSA6d29ya3MtYXQgOnN0YXJ0dXBjb11dKQ&title=Bi-temporal+snapshot&tx=1&vt=2024-01-01&e=:alice&view=map)
 
 ---
 
@@ -141,6 +147,8 @@ A time interval query gathers data across a range of the timeline rather than at
 - `:valid-at :any-valid-time` with no `:as-of` returns all facts ever asserted, including retracted ones
 - `[:alice :db/tx-count ?tx]` binds the tx-count of each salary fact — the pseudo-attribute correlates with the preceding real-attribute pattern on the same entity
 - Sort by `?tx` to read changes in chronological order
+
+**Visualize:** [Open this recipe in the time travel visualizer →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IFtbOmFsaWNlIDpzYWxhcnkgNzUwMDBdXSkKKHJldHJhY3QgIFtbOmFsaWNlIDpzYWxhcnkgNzUwMDBdXSkKKHRyYW5zYWN0IFtbOmFsaWNlIDpzYWxhcnkgODAwMDBdXSk&title=Full+history+of+an+attribute&vt=any&e=:alice&view=map)
 
 ---
 
@@ -306,6 +314,8 @@ A time-interval lookup finds the interval(s) during which given criteria held �
 - Results include all historical intervals; open-ended ones show `valid-to = 9223372036854775807`
 - Order by `?vf` to read the history chronologically
 - Add `[(< ?vt 9223372036854775807)]` to show only closed (expired) periods; remove it to include the current open interval
+
+**Visualize:** [See every valid period of Recipe 3's data on the bitemporal map →](https://project-minigraf.github.io/minigraf-visualizer/#data=KHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMC0wMS0wMSIgOnZhbGlkLXRvICIyMDIzLTA2LTAxIn0KICAgICAgICAgIFtbOmFsaWNlIDp3b3Jrcy1hdCA6dGVjaGNvcnBdXSkKKHRyYW5zYWN0IHs6dmFsaWQtZnJvbSAiMjAyMy0wNi0wMSJ9CiAgICAgICAgICBbWzphbGljZSA6d29ya3MtYXQgOnN0YXJ0dXBjb11dKQ&title=All+valid+periods+for+an+attribute&vt=any&e=:alice&view=map)
 
 ---
 

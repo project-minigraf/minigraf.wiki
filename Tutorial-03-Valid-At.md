@@ -136,6 +136,8 @@ After the correction, the database records $1,049 as the price for January 15. T
 | As of tx 9 (before fix) | $1,099 | no sale |
 | As of tx 12 (after fix) | $1,049 | $1,149 |
 
+**Visualize:** open the matrix in the time travel visualizer: [as of tx 9 (before the fix)](https://project-minigraf.github.io/minigraf-visualizer/#sample=corestore-tutorial&tx=9&vt=2026-01-15&e=:laptop-pro&view=map) and [as of tx 12 (after the fix)](https://project-minigraf.github.io/minigraf-visualizer/#sample=corestore-tutorial&tx=12&vt=2026-01-15&e=:laptop-pro&view=map), both at January 15. Drag the crosshair on the bitemporal map to move through the other cells.
+
 Each cell answers a distinct question. The upper-left cell is what the system believed about January 15 before the error was caught. The lower-left is the corrected knowledge. The lower-right shows that the spring sale ($1,149) was recorded in tx 10, which is visible from both tx 10 onward and covers June 1.
 
 ---
