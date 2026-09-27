@@ -162,7 +162,7 @@ The AAR is published to Maven Central. In your module `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("io.github.project-minigraf:minigraf-android:2.0.1")
+    implementation("io.github.project-minigraf:minigraf-android:2.0.2")
 }
 ```
 
@@ -254,14 +254,14 @@ val rows = withContext(Dispatchers.IO) {
 
 The Swift package lives in [minigraf-swift](https://github.com/project-minigraf/minigraf-swift).
 
-In Xcode: **File → Add Package Dependencies**, enter `https://github.com/project-minigraf/minigraf-swift` and select **Up to Next Major Version** from `2.0.1`.
+In Xcode: **File → Add Package Dependencies**, enter `https://github.com/project-minigraf/minigraf-swift` and select **Up to Next Major Version** from `2.0.2`.
 
 Or add it directly to your `Package.swift`:
 
 ```swift
 // Package.swift
 dependencies: [
-    .package(url: "https://github.com/project-minigraf/minigraf-swift", from: "2.0.1"),
+    .package(url: "https://github.com/project-minigraf/minigraf-swift", from: "2.0.2"),
 ],
 targets: [
     .target(
@@ -625,7 +625,7 @@ Minigraf for Java and Kotlin ships as `io.github.project-minigraf:minigraf-jvm` 
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("io.github.project-minigraf:minigraf-jvm:2.0.1")
+    implementation("io.github.project-minigraf:minigraf-jvm:2.0.2")
 }
 ```
 
@@ -651,7 +651,7 @@ Download from [minigraf-c releases](https://github.com/project-minigraf/minigraf
 
 ```sh
 # Linux x86_64
-curl -L https://github.com/project-minigraf/minigraf-c/releases/download/v2.0.1/minigraf-c-v2.0.1-linux-x86_64.tar.gz | tar xz
+curl -L https://github.com/project-minigraf/minigraf-c/releases/download/v2.0.2/minigraf-c-v2.0.2-linux-x86_64.tar.gz | tar xz
 ```
 
 ```c
