@@ -30,10 +30,10 @@ src/
 │   ├── prepared.rs             — PreparedQuery: parse-once/execute-many with named $slot bind slots; BindValue enum (Entity/Val/TxCount/Timestamp/AnyValidTime); prepare_query(), substitute(); 19 unit tests
 │   └── types.rs                — EdnValue (incl. BindSlot), Pattern, DatalogQuery, AsOf (incl. Slot), ValidAt (incl. Slot), WhereClause, BinOp, UnaryOp, Expr (incl. Slot), WindowFunc, Order, WindowSpec, FindSpec::Window; WindowFunc::Udf(String) and UnaryOp::Udf(String) variants for user-defined functions (resolved at runtime)
 └── storage/
-    ├── mod.rs                  — StorageBackend trait, FileHeader v7 (v8 from v3.0.0), CommittedFactReader / CommittedIndexReader traits
-    ├── persistent_facts.rs     — PersistentFactStorage: v7 save/load, auto-migration v1–v6→v7, CommittedFactLoaderImpl (v3.0.0: v8 save/load, v7→v8 migration only)
+    ├── mod.rs                  — StorageBackend trait, FileHeader v7, CommittedFactReader / CommittedIndexReader traits
+    ├── persistent_facts.rs     — PersistentFactStorage: v7 save/load, auto-migration v1–v6→v7, CommittedFactLoaderImpl
     ├── index.rs                — EAVT/AEVT/AVET/VAET key types, FactRef, encode_value
-    ├── btree.rs                — legacy paged-blob B+tree (v5 migration only; removed in v3.0.0)
+    ├── btree.rs                — legacy paged-blob B+tree (v5 migration only)
     ├── btree_v6.rs             — on-disk B+tree: build_btree, OnDiskIndexReader, MutexStorageBackend
     ├── cache.rs                — LRU page cache: approximate-LRU, read-lock on hits
     ├── packed_pages.rs         — packed fact page format (~25 facts/4KB), MAX_FACT_BYTES
@@ -124,14 +124,13 @@ Four Datomic-style covering indexes are maintained for each committed fact:
 
 Each index entry is a `FactRef { page_id, slot_index }` — a pointer to the fact's location in the packed pages. Values are encoded with sort-order-preserving byte representation so range scans work correctly.
 
-#### Index key layout — changes in v3.0.0
+#### Index keys in v3.0.0
 
-> **Goes live in v3.0.0.** Implemented on the long-lived `v3` branch (#377). It is not on `main` (#378 moved it off) and not in any v2.x release. v2.x keeps the v7 layout below.
+> **Goes live in v3.0.0.** v2.x keeps the v7 layout above. In v7, `EavtKey` and `AevtKey` carry no value, so two values of one attribute written in the same transaction share a key, and reads can return only one of them (#371, #287).
 
-In v2.x (format v7), `EavtKey` and `AevtKey` carry no value, so two values of one attribute written in the same transaction share a key. Reads can then return only one of them, and entity-bound and attribute-bound queries can disagree about which one (#371, #287). From v3.0.0 (format v8), each key identifies exactly one fact:
+From v3.0.0 every index entry *is* the whole fact, as a byte-comparable key, and `FactRef` is gone. See [File format v8](#file-format-v8--goes-live-in-v300).
 
-| Key | v7 fields (v2.x) | v8 fields (v3.0.0) |
-|---|---|---|
+---|---|---|
 | EAVT | entity, attribute, valid_from, valid_to, tx_count | … + **value_bytes, asserted** |
 | AEVT | attribute, entity, valid_from, valid_to, tx_count | … + **value_bytes, asserted** |
 | AVET | attribute, value_bytes, valid_from, valid_to, entity, tx_count | … + **asserted** |
@@ -188,23 +187,75 @@ Index pages (after fact pages): proper on-disk B+tree nodes (btree_v6.rs)
 
 ### File format v8 — goes live in v3.0.0
 
-> **Not in any v2.x release.** Implemented on the `v3` branch (#377) for the v3.0.0 milestone. Until v3.0.0 ships, the current format is v7 as described above.
+> **Not in any v2.x release.** Built on the `v3` branch for v3.0.0 (#374, #434, #388, #433, design: `docs/superpowers/specs/2026-10-05-v8-storage-format-design.md`). Until v3.0.0 ships, the current format is v7 as described above.
 
-- **Layout:** same 84-byte header and page layout as v7. Only the `version` field (8) and the index key encoding (see [Index key layout](#index-key-layout--changes-in-v300)) differ. Fact pages are byte-identical.
-- **Supported formats:** v3.0.0 reads **v7 and v8 only** (`MIN_FORMAT_VERSION = 7`, `FORMAT_VERSION = 8`).
-- **v7 → v8 migration:**
-  - Automatic and one-way. On first open, a v7 file (written by v2.x) always has all four B+tree indexes rebuilt from its fact pages, then gets a v8 header.
-  - Crash safety: index pages are synced before the header is written, so a crash mid-rebuild leaves a v7 header and the next open rebuilds again.
-  - The transaction counter never moves backwards; it is floored at the header's `last_checkpointed_tx_count`.
-  - A migrated file cannot be opened by v2.x (`STG-006`).
-- **v1–v6 are no longer readable:**
-  - They fail with **`STG-028`** before any page is touched, and the file is left unmodified.
-  - To upgrade, open the file once with Minigraf v2.x (which migrates it to v7), then open it with v3.0.0.
-  - The v1→v2, one-per-page and v5→v6 migrations and `btree.rs` are removed.
-- **Error codes:**
-  - `STG-003` and `STG-004` (pre-v7 header sizes) are **deprecated**: no longer emitted, but still registered and documented, and never reused.
-  - `STG-005` now reads "Invalid header: expected 84 bytes, got {}"; `STG-006` reports "supported: 7-{}".
-- **Cost:** index entries now carry value bytes. A 10,000-fact file is about 12% larger. Short benchmarks on insert, query, checkpoint and open ran 4–14% slower.
+**Layout.**
+
+```
+Page 0, 1   Meta pages A and B. Odd generations commit to page 0, even to page 1.
+            magic "MGRF"/"META", version 8, CRC32 over the whole page, generation,
+            page_count, fact_count, last_checkpointed_tx_count, five tree roots
+            (EAVT, AEVT, AVET, VAET, DICT), free-list head and count, next_eid,
+            next_iid, required_features. The only commit point.
+Page 2+     Any mix of B+tree leaves (0x61) and internal nodes (0x62), value
+            pages (0x51) and free-list pages (0x81). Each starts with a 24-byte
+            header: type, count, CRC32, its own page id, the generation that
+            wrote it. Every read checks all four.
+Sidecar     <db>.wal, version 2: the header records the base generation.
+```
+
+**Covering keys.** Every index entry is a whole fact, encoded so that comparing bytes gives the logical order:
+
+| Tree | Key |
+|---|---|
+| EAVT | `e a v tx↓ vf vt op` |
+| AEVT | `a e v tx↓ vf vt op` |
+| AVET | `a v e tx↓ vf vt op` |
+| VAET | `v a e tx↓ vf vt op` (ref values only) |
+| DICT | UUID ↔ entity id, ident ↔ ident id, `tx_count` → `tx_id`, long-value dedup |
+
+- Entities and idents (attribute names and keyword values) are sequential ids from the DICT tree, assigned at checkpoint. The query layer still sees UUIDs and strings.
+- Integers use the FoundationDB tuple encoding; `tx↓` is the complemented `tx_count`, so the newest transaction comes first; `vt = FOREVER` is one byte.
+- Strings over 64 bytes are stored once (deduplicated) in value pages; the key holds a 32-byte prefix, a hash and a reference.
+- Leaves are prefix-compressed with restart points; internal nodes hold shortest separators. There are no leaf sibling pointers: scans use a cursor with a parent stack and a forward `seek`.
+- A query reads only index leaves, the DICT pages that translate its ids, and a value page for a long string. Committed results come back in id order.
+
+**Checkpoints are copy-on-write.**
+- A checkpoint writes only:
+  - new value pages;
+  - the touched leaves and their paths to the root, in each of the five trees;
+  - a few free-list pages;
+  - the other meta page.
+- Pages freed by one checkpoint are reused by later ones. The free list is read only as far as it is needed, and new pages are pushed onto its head.
+- A crash or torn write at any point leaves the previous checkpoint intact. Open never rebuilds an index.
+- Cost follows the change:
+
+| Checkpoint | 10k facts | 100k facts | 1M facts |
+|---|---|---|---|
+| after 1 new fact | 3.0 ms | 3.3 ms | 6.1 ms |
+
+  One new fact at 100k facts writes 16 pages.
+
+**Density.** About 142 bytes per fact, history included, at 1.15M facts in #433's shape (about 10 attributes per entity, 20 % multi-valued, 10 % retracted and re-asserted). v7 used about 2 KB per fact as measured.
+
+**Integrity.**
+- A damaged page fails the read or checkpoint that reaches it, with `STG-029` (CRC), `STG-030` (page id) or `STG-031` (generation). It never returns wrong or fewer rows.
+- If the newest meta page is damaged after its WAL is gone, open fails with `STG-033` rather than silently opening an older generation.
+- Unknown `required_features` bits fail with `STG-034`.
+
+**Limits.** String values up to 4,068 bytes; attribute names and keyword values up to 1,024 bytes (`WAL-003`).
+
+**Migration.**
+- v7 files (v2.x) upgrade automatically, one way, on first open.
+- The upgrade is crash-safe, with a backup meta page. Old pages become free pages that later checkpoints reuse.
+- v1–v6 fail with `STG-028`: open them once with v2.x first.
+- Development builds of v3.0.0 from before this format fail with `STG-032`.
+
+**Modules (v3.0.0, `src/storage/`):**
+- `keys.rs`, `node.rs`, `btree.rs`: keys, nodes, the tree with `cow_insert` and `LeafCursor`.
+- `dict.rs`, `value_pages.rs`, `reader.rs`: dictionary and encoder, long values, covering reads.
+- `meta.rs`, `page.rs`, `freelist.rs`: meta pages, page header and allocator, free list.
+- `packed_pages.rs`: v7 reader for migration.
 
 ---
 
